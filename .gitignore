@@ -36,6 +36,12 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local data storage (fallback cuando no hay Vercel Blob)
+/.data/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.vercel
+.env*

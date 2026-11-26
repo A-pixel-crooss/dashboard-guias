@@ -1,0 +1,48 @@
+import { randomUUID } from "crypto";
+import { readJson, writeJson, PATHS } from "./storage";
+
+export interface CommentRecord {
+  id: string;
+  guia: string;
+  userId: string;
+  userName: string;
+  text: string;
+  createdAt: string;
+}
+
+async function listAll(projectId: string): Promise<CommentRecord[]> {
+  return (await readJson<CommentRecord[]>(PATHS.comments(projectId))) ?? [];
+}
+
+export async function listCommentsForGuia(projectId: string, guia: string): Promise<CommentRecord[]> {
+  const all = await listAll(projectId);
+  return all.filter((c) => c.guia === guia).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/** Cuenta de comentarios por guía, para mostrar un indicador en las tablas sin pedir uno por uno. */
+export async function countCommentsByGuia(projectId: string): Promise<Record<string, number>> {
+  const all = await listAll(projectId);
+  const counts: Record<string, number> = {};
+  for (const c of all) {
+    counts[c.guia] = (counts[c.guia] ?? 0) + 1;
+  }
+  return counts;
+}
+
+export async function addComment(
+  projectId: string,
+  input: { guia: string; userId: string; userName: string; text: string }
+): Promise<CommentRecord> {
+  const all = await listAll(projectId);
+  const comment: CommentRecord = {
+    id: randomUUID(),
+    guia: input.guia,
+    userId: input.userId,
+    userName: input.userName,
+    text: input.text.trim(),
+    createdAt: new Date().toISOString(),
+  };
+  all.push(comment);
+  await writeJson(PATHS.comments(projectId), all);
+  return comment;
+}

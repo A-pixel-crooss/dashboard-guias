@@ -1,0 +1,79 @@
+import { NextRequest, NextResponse } from "next/server";
+import { Readable } from "stream";
+import { handleUploadPresigned, type HandleUploadPresignedBody } from "@vercel/blob/client";
+import { issueSignedToken, get } from "@vercel/blob";
+import { adminGuard } from "@/lib/currentUser";
+import { ingestWorkbook } from "@/lib/excelIngest";
+import { getProjectByProfileKey, updateProjectMeta } from "@/lib/projects";
+import { writeJson, PATHS } from "@/lib/storage";
+
+const MAX_MASTER_SIZE = 200 * 1024 * 1024;
+
+export async function POST(request: NextRequest) {
+  const body = (await request.json()) as HandleUploadPresignedBody;
+
+  if (body.type === "blob.generate-presigned-url") {
+    const denied = await adminGuard();
+    if (denied) return denied;
+  }
+  // Las notificaciones "blob.upload-completed" las firma Vercel Blob (BLOB_WEBHOOK_PUBLIC_KEY),
+  // handleUploadPresigned verifica esa firma internamente antes de llamar onUploadCompleted.
+
+  try {
+    const result = await handleUploadPresigned({
+      body,
+      request,
+      getSignedToken: async (pathname) => {
+        if (!pathname.startsWith("uploads/master/")) {
+          throw new Error("Ruta de subida no permitida");
+        }
+        const token = await issueSignedToken({
+          pathname,
+          operations: ["put"],
+          maximumSizeInBytes: MAX_MASTER_SIZE,
+          validUntil: Date.now() + 30 * 60 * 1000,
+        });
+        return { token };
+      },
+      onUploadCompleted: async ({ blob }) => {
+        await processMasterUpload(blob.pathname);
+      },
+    });
+    return NextResponse.json(result);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Error al procesar la subida";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
+async function processMasterUpload(pathname: string): Promise<void> {
+  const file = await get(pathname, { access: "private", useCache: false });
+  if (!file || file.statusCode !== 200) {
+    throw new Error(`No se pudo leer el archivo subido: ${pathname}`);
+  }
+
+  const nodeStream = Readable.fromWeb(
+    file.stream as unknown as import("stream/web").ReadableStream<Uint8Array>
+  );
+  const summary = await ingestWorkbook(nodeStream);
+
+  const now = new Date().toISOString();
+  for (const r of summary.results) {
+    const project = await getProjectByProfileKey(r.key);
+    if (!project) continue;
+    await writeJson(PATHS.projectData(project.id), r.records);
+    await updateProjectMeta(project.id, {
+      lastUploadAt: now,
+      lastFileName: pathname.split("/").pop() ?? pathname,
+      rowCount: r.records.length,
+    });
+  }
+
+  await writeJson(PATHS.lastIngest, {
+    at: now,
+    pathname,
+    sheetsSeen: summary.sheetsSeen,
+    sheetsIgnored: summary.sheetsIgnored,
+    perProject: summary.results.map((r) => ({ key: r.key, rowCount: r.records.length })),
+  });
+}
