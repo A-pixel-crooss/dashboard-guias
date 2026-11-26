@@ -1,12 +1,14 @@
 "use client";
 
-import type { ProjectReport } from "@/lib/types";
+import { useState } from "react";
+import type { GuiaRecord, ProjectReport } from "@/lib/types";
 import { StatCard } from "./StatCard";
 import { EstadoChart } from "./charts/EstadoChart";
 import { NovedadChart } from "./charts/NovedadChart";
 import { DailyChart } from "./charts/DailyChart";
-import { ConductorChart } from "./charts/ConductorChart";
 import { GuiasTable } from "./GuiasTable";
+import { DrilldownModal } from "./DrilldownModal";
+import { MonthlySummary } from "./MonthlySummary";
 import { formatDateShort, formatNumber, formatPercent } from "@/lib/format";
 
 export function ReportBody({
@@ -21,6 +23,20 @@ export function ReportBody({
   /** Id del proyecto activo (vista individual). En la vista unificada cada fila trae su propio proyectoId. */
   projectId?: string;
 }) {
+  const [estadoDrill, setEstadoDrill] = useState<{
+    estado: string;
+    rows: GuiaRecord[];
+    loading: boolean;
+  } | null>(null);
+
+  async function handleEstadoClick(estado: string) {
+    if (!projectId) return;
+    setEstadoDrill({ estado, rows: [], loading: true });
+    const res = await fetch(`/api/projects/${projectId}/guides?estado=${encodeURIComponent(estado)}`);
+    const data = await res.json();
+    setEstadoDrill({ estado, rows: data.records ?? [], loading: false });
+  }
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -52,32 +68,28 @@ export function ReportBody({
 
       <div className="panel p-4">
         <h3 className="panel-title">Cantidad por estado</h3>
-        <p className="panel-sub mb-2">Todas las guías del período</p>
-        <EstadoChart data={report.byEstado} />
+        <p className="panel-sub mb-2">
+          Todas las guías del período{projectId ? " — clic en una barra para ver el detalle" : ""}
+        </p>
+        <EstadoChart data={report.byEstado} onBarClick={projectId ? handleEstadoClick : undefined} />
       </div>
 
       <div className="panel p-4">
         <h3 className="panel-title">Finalizadas por tipo de novedad</h3>
-        <p className="panel-sub mb-2">Solo guías en estado completado</p>
+        <p className="panel-sub mb-2">Solo guías con una novedad real (se excluyen las entregas sin problema)</p>
         <NovedadChart data={report.finalizadoPorNovedad} />
       </div>
 
       <div className="panel p-4">
         <h3 className="panel-title">Pico de guías creadas por día</h3>
-        <p className="panel-sub mb-2">Columna &quot;Fecha&quot; — el día pico se resalta</p>
-        <DailyChart data={report.picoPorDia} peak={report.diaPico} />
-      </div>
-
-      <div className="panel p-4">
-        <h3 className="panel-title">Guías pendientes por conductor / recurso</h3>
-        <p className="panel-sub mb-2">Quién tiene actualmente las guías sin finalizar (top 15)</p>
-        <ConductorChart data={report.pendientesPorConductor} />
+        <p className="panel-sub mb-2">Columna &quot;Fecha&quot; — el día pico se resalta en rojo</p>
+        <DailyChart data={report.picoPorDia} />
       </div>
 
       <GuiasTable
         title="Guías en estado diferente a Finalizado"
         rows={report.pendientes}
-        exportFilename={`${filePrefix}_pendientes.csv`}
+        exportFilename={`${filePrefix}_pendientes`}
         showProyecto={showProyecto}
         projectId={projectId}
         emptyMessage="Todas las guías están Finalizadas."
@@ -86,11 +98,24 @@ export function ReportBody({
       <GuiasTable
         title="Guías abiertas hace más de 2 días (sin Finalizar)"
         rows={report.abiertasMas2Dias}
-        exportFilename={`${filePrefix}_abiertas_2dias.csv`}
+        exportFilename={`${filePrefix}_abiertas_2dias`}
         showProyecto={showProyecto}
         projectId={projectId}
         emptyMessage="No hay guías abiertas con más de 2 días."
       />
+
+      {projectId && <MonthlySummary projectId={projectId} pendientes={report.pendientes} />}
+
+      {estadoDrill && (
+        <DrilldownModal
+          title={`Guías en estado "${estadoDrill.estado}"`}
+          rows={estadoDrill.rows}
+          projectId={projectId}
+          loading={estadoDrill.loading}
+          exportFilename={`${filePrefix}_estado_${estadoDrill.estado}`}
+          onClose={() => setEstadoDrill(null)}
+        />
+      )}
     </div>
   );
 }

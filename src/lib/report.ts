@@ -1,6 +1,5 @@
 import type {
   AgingGuia,
-  ConductorCount,
   DailyCount,
   GuiaRecord,
   NovedadCount,
@@ -9,8 +8,17 @@ import type {
   StatusCount,
   UnifiedReport,
 } from "./types";
+import { canonicalEstado } from "./estadoNormalize";
+import { normalizeLower } from "./text";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Novedades que no representan un problema real (entrega exitosa, sin novedad). */
+const NOVEDAD_EXCLUIDA_DE_GRAFICA = new Set(
+  ["sin novedad", "entregado", "entregado previamente", "entregadopreviamente", "entrega"].map(
+    normalizeLower
+  )
+);
 
 /** Columna de referencia para antigüedad y pico por día: "Fecha", con respaldo en "Fecha de creación". */
 function referenceDate(r: Pick<GuiaRecord, "fecha" | "fechaCreacion">): string | null {
@@ -41,12 +49,15 @@ export function computeReport(
   const finalizados = records.filter((r) => r.completado);
   const pendientes = records.filter((r) => !r.completado);
 
-  const byEstadoMap = countBy(records, (r) => r.estado.trim());
+  const byEstadoMap = countBy(records, (r) => canonicalEstado(r.estado));
   const byEstado: StatusCount[] = Array.from(byEstadoMap.entries())
     .map(([estado, count]) => ({ estado, count }))
     .sort((a, b) => b.count - a.count);
 
-  const novedadMap = countBy(finalizados, (r) => r.novedad.trim());
+  const novedadMap = countBy(
+    finalizados.filter((r) => !NOVEDAD_EXCLUIDA_DE_GRAFICA.has(normalizeLower(r.novedad))),
+    (r) => r.novedad.trim()
+  );
   const finalizadoPorNovedad: NovedadCount[] = Array.from(novedadMap.entries())
     .map(([novedad, count]) => ({ novedad, count }))
     .sort((a, b) => b.count - a.count);
@@ -76,12 +87,6 @@ export function computeReport(
     return max;
   }, null);
 
-  const conductorMap = countBy(pendientes, (r) => r.conductor.trim() || "Sin asignar");
-  const pendientesPorConductor: ConductorCount[] = Array.from(conductorMap.entries())
-    .map(([conductor, count]) => ({ conductor, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 15);
-
   return {
     totalGuias,
     totalFinalizado: finalizados.length,
@@ -94,7 +99,6 @@ export function computeReport(
     abiertasMas2Dias,
     picoPorDia,
     diaPico,
-    pendientesPorConductor,
     generadoEn: now.toISOString(),
   };
 }

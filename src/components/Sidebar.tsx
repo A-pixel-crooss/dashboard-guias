@@ -75,30 +75,32 @@ export function Sidebar({
 
   return (
     <aside
-      className={`flex h-screen shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-150 ${
+      className={`flex h-screen shrink-0 flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] transition-[width] duration-150 ${
         collapsed ? "w-[64px]" : "w-64"
       }`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] p-3">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--sidebar-border)] p-3">
         {!collapsed && (
           <div className="min-w-0">
-            <h1 className="truncate font-display text-base font-bold uppercase tracking-wide text-[var(--ink)]">
+            <h1 className="truncate font-display text-base font-bold uppercase tracking-wide text-[var(--sidebar-ink)]">
               Dashboard de Guías
             </h1>
-            <p className="label-xs">Reporte por proyecto</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--sidebar-muted)]">
+              Reporte por proyecto
+            </p>
           </div>
         )}
         <button
           onClick={toggleCollapsed}
           title={collapsed ? "Expandir" : "Contraer"}
-          className="shrink-0 rounded-md border border-[var(--border)] p-1.5 text-[var(--muted)] hover:bg-[var(--surface-muted)]"
+          className="shrink-0 rounded-md border border-[var(--sidebar-border)] p-1.5 text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
         >
           {collapsed ? "»" : "«"}
         </button>
       </div>
 
       {isAdmin && !collapsed && (
-        <div className="border-b border-[var(--border)] p-3">
+        <div className="border-b border-[var(--sidebar-border)] p-3">
           <MasterUploadButton onDone={onMasterUploadDone} />
         </div>
       )}
@@ -110,13 +112,17 @@ export function Sidebar({
           className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm font-medium ${
             activeId === "unified"
               ? "bg-[var(--accent)] text-white"
-              : "bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+              : "bg-[var(--sidebar-hover)] text-[var(--sidebar-ink)] hover:brightness-125"
           }`}
         >
           {collapsed ? "★" : "Todos los proyectos"}
         </button>
 
-        {!collapsed && <p className="mt-3 mb-1 px-3 label-xs">Proyectos</p>}
+        {!collapsed && (
+          <p className="mt-3 mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--sidebar-muted)]">
+            Proyectos
+          </p>
+        )}
         <ul className="space-y-0.5">
           {projects.map((p) => (
             <li key={p.id} className="group relative">
@@ -130,7 +136,7 @@ export function Sidebar({
                     if (e.key === "Enter") commitEdit();
                     if (e.key === "Escape") setEditingId(null);
                   }}
-                  className="w-full rounded-md border border-[var(--accent)] px-3 py-1.5 text-sm outline-none"
+                  className="w-full rounded-md border border-[var(--accent)] bg-[var(--sidebar-hover)] px-3 py-1.5 text-sm text-[var(--sidebar-ink)] outline-none"
                 />
               ) : (
                 <button
@@ -140,7 +146,7 @@ export function Sidebar({
                   } ${
                     activeId === p.id
                       ? "bg-[var(--accent)] text-white"
-                      : "text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
+                      : "text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
                   }`}
                   title={p.name}
                 >
@@ -155,7 +161,7 @@ export function Sidebar({
                       e.stopPropagation();
                       startEdit(p);
                     }}
-                    className="rounded p-1 text-[10px] text-[var(--muted)] hover:bg-[var(--surface-muted)]"
+                    className="rounded p-1 text-[10px] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-ink)]"
                   >
                     ✎
                   </button>
@@ -167,7 +173,7 @@ export function Sidebar({
                         onDelete(p.id);
                       }
                     }}
-                    className="rounded p-1 text-[10px] text-[var(--muted)] hover:bg-[var(--bad-bg)] hover:text-[var(--bad)]"
+                    className="rounded p-1 text-[10px] text-[var(--sidebar-muted)] hover:bg-[var(--bad)] hover:text-white"
                   >
                     ✕
                   </button>
@@ -179,25 +185,25 @@ export function Sidebar({
         {isAdmin && !collapsed && (
           <button
             onClick={() => onCreate(`Proyecto ${projects.length + 1}`)}
-            className="mt-2 w-full rounded-md border border-dashed border-[var(--border)] px-3 py-1.5 text-left text-sm text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            className="mt-2 w-full rounded-md border border-dashed border-[var(--sidebar-border)] px-3 py-1.5 text-left text-sm text-[var(--sidebar-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
           >
             + Agregar proyecto
           </button>
         )}
       </nav>
 
-      <div className="border-t border-[var(--border)] p-3">
+      <div className="border-t border-[var(--sidebar-border)] p-3">
         {user && !collapsed && (
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-[var(--ink-soft)]">{user.email}</p>
-              <p className="text-[11px] text-[var(--muted)]">
+              <p className="truncate text-xs font-medium text-[var(--sidebar-ink)]">{user.email}</p>
+              <p className="text-[11px] text-[var(--sidebar-muted)]">
                 {user.role === "admin" ? "Administrador" : "Visualizador"}
               </p>
             </div>
             <button
               onClick={onLogout}
-              className="shrink-0 rounded border border-[var(--border)] px-2 py-1 text-[11px] text-[var(--muted)] hover:bg-[var(--surface-muted)]"
+              className="shrink-0 rounded border border-[var(--sidebar-border)] px-2 py-1 text-[11px] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
             >
               Salir
             </button>
@@ -207,7 +213,7 @@ export function Sidebar({
           <button
             onClick={onLogout}
             title={`Salir (${user.email})`}
-            className="mb-2 w-full rounded border border-[var(--border)] py-1 text-[11px] text-[var(--muted)] hover:bg-[var(--surface-muted)]"
+            className="mb-2 w-full rounded border border-[var(--sidebar-border)] py-1 text-[11px] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
           >
             Salir
           </button>
@@ -215,7 +221,7 @@ export function Sidebar({
         {isAdmin && !collapsed && (
           <button
             onClick={onOpenUsers}
-            className="w-full rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
+            className="w-full rounded-md border border-[var(--sidebar-border)] px-3 py-1.5 text-xs font-medium text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
           >
             Gestionar usuarios
           </button>
@@ -224,7 +230,7 @@ export function Sidebar({
           <button
             onClick={onOpenUsers}
             title="Gestionar usuarios"
-            className="w-full rounded-md border border-[var(--border)] py-1.5 text-xs text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
+            className="w-full rounded-md border border-[var(--sidebar-border)] py-1.5 text-xs text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
           >
             👤
           </button>

@@ -8,6 +8,7 @@ export interface ColumnMap {
   conductor?: string;
   fecha?: string;
   fechaCreacion?: string;
+  fechaAsignacion?: string;
 }
 
 export interface SubProjectFilter {
@@ -47,6 +48,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Conductor",
       fecha: "Fecha", // el encabezado real trae espacios extra; se compara recortado
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["finalizado"],
   },
@@ -95,6 +97,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Conductor",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["finalizado"],
     // Excluye "COLSUBSIDIO PLANTA FIJA": no pertenece a este reporte (indicación del usuario).
@@ -113,6 +116,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Recurso",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["entregado"],
   },
@@ -130,6 +134,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Conductor",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["finalizado"],
   },
@@ -147,6 +152,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Conductor",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["finalizado"],
     // Se agrupa "MEDICARTE LEGALIZACIÓN" dentro de Medicarte (mismo cliente, proceso de legalización).
@@ -166,6 +172,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Conductor",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["finalizado"],
     subProjectFilter: { column: "PROYECTOS", values: ["MEDIC"] },
@@ -184,6 +191,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Conductor",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["finalizado"],
     subProjectFilter: { column: "PROYECTOS", values: ["PLINTRON"] },
@@ -202,6 +210,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Conductor",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["finalizado"],
     subProjectFilter: { column: "PROYECTOS", values: ["SANTILLANA"] },
@@ -220,6 +229,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Conductor",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["finalizado"],
     subProjectFilter: { column: "PROYECTOS", values: ["SKECHERS"] },
@@ -238,6 +248,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Conductor",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["finalizado"],
     subProjectFilter: { column: "PROYECTOS", values: ["CRUZ VERDE"] },
@@ -256,6 +267,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       conductor: "Conductor",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
+      fechaAsignacion: "asignado",
     },
     completedValues: ["finalizado"],
   },

@@ -10,6 +10,7 @@ export interface GuiaRecord {
   conductor: string;
   fechaCreacion: string | null; // ISO string
   fecha: string | null; // columna "Fecha" — fecha de referencia para antigüedad y pico por día
+  fechaAsignacion: string | null; // columna "asignado" cuando el perfil la tiene
 }
 
 export interface ProjectMeta {
@@ -38,11 +39,6 @@ export interface DailyCount {
   count: number;
 }
 
-export interface ConductorCount {
-  conductor: string;
-  count: number;
-}
-
 export interface AgingGuia extends GuiaRecord {
   diasAbierta: number;
   proyecto?: string;
@@ -61,7 +57,6 @@ export interface ProjectReport {
   abiertasMas2Dias: AgingGuia[];
   picoPorDia: DailyCount[];
   diaPico: DailyCount | null;
-  pendientesPorConductor: ConductorCount[];
   generadoEn: string;
 }
 

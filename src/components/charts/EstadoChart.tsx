@@ -15,7 +15,13 @@ import type { StatusCount } from "@/lib/types";
 const COLOR_FINALIZADO = "#15803d"; // var(--good)
 const COLOR_DEFAULT = "#4f46e5"; // var(--accent)
 
-export function EstadoChart({ data }: { data: StatusCount[] }) {
+export function EstadoChart({
+  data,
+  onBarClick,
+}: {
+  data: StatusCount[];
+  onBarClick?: (estado: string) => void;
+}) {
   if (data.length === 0) {
     return <EmptyState />;
   }
@@ -40,6 +46,8 @@ export function EstadoChart({ data }: { data: StatusCount[] }) {
             <Cell
               key={idx}
               fill={entry.estado.trim().toLowerCase() === "finalizado" ? COLOR_FINALIZADO : COLOR_DEFAULT}
+              onClick={() => onBarClick?.(entry.estado)}
+              style={{ cursor: onBarClick ? "pointer" : undefined }}
             />
           ))}
         </Bar>

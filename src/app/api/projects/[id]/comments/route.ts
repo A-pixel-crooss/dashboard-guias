@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addComment, countCommentsByGuia, listCommentsForGuia } from "@/lib/comments";
+import { addComment, listCommentsByGuia, listCommentsForGuia } from "@/lib/comments";
 import { requireUser, userGuard } from "@/lib/currentUser";
 
 export async function GET(
@@ -15,8 +15,10 @@ export async function GET(
     const comments = await listCommentsForGuia(id, guia);
     return NextResponse.json({ comments });
   }
-  const counts = await countCommentsByGuia(id);
-  return NextResponse.json({ counts });
+  const byGuia = await listCommentsByGuia(id);
+  const counts: Record<string, number> = {};
+  for (const [g, list] of Object.entries(byGuia)) counts[g] = list.length;
+  return NextResponse.json({ counts, byGuia });
 }
 
 export async function POST(

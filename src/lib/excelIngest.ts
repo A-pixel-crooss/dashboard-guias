@@ -129,6 +129,7 @@ export async function ingestWorkbook(input: Readable): Promise<IngestSummary> {
           conductor: get(profile.columns.conductor),
           fecha: getDate(profile.columns.fecha),
           fechaCreacion: getDate(profile.columns.fechaCreacion),
+          fechaAsignacion: getDate(profile.columns.fechaAsignacion),
         };
         resultsByKey.get(profile.key)!.push(record);
       }

@@ -17,6 +17,13 @@ export function formatDateShort(iso: string): string {
   return d.toLocaleDateString("es-CO", { day: "2-digit", month: "short" });
 }
 
+/** "2026-11-05" -> "05/11" */
+export function formatDateDDMM(isoDay: string): string {
+  const [, m, d] = isoDay.split("-");
+  if (!m || !d) return isoDay;
+  return `${d}/${m}`;
+}
+
 export function formatPercent(value: number): string {
   return `${value.toFixed(1)}%`;
 }

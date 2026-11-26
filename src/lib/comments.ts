@@ -14,6 +14,19 @@ async function listAll(projectId: string): Promise<CommentRecord[]> {
   return (await readJson<CommentRecord[]>(PATHS.comments(projectId))) ?? [];
 }
 
+/** Todos los comentarios del proyecto, agrupados por guía (para exportes e indicadores masivos). */
+export async function listCommentsByGuia(projectId: string): Promise<Record<string, CommentRecord[]>> {
+  const all = await listAll(projectId);
+  const byGuia: Record<string, CommentRecord[]> = {};
+  for (const c of all) {
+    (byGuia[c.guia] ??= []).push(c);
+  }
+  for (const list of Object.values(byGuia)) {
+    list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  return byGuia;
+}
+
 export async function listCommentsForGuia(projectId: string, guia: string): Promise<CommentRecord[]> {
   const all = await listAll(projectId);
   return all.filter((c) => c.guia === guia).sort((a, b) => a.createdAt.localeCompare(b.createdAt));

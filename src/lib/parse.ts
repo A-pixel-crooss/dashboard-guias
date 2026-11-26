@@ -20,6 +20,7 @@ const HEADER_ALIASES: Record<string, string[]> = {
   conductor: ["conductor"],
   fechaCreacion: ["fecha de creacion", "fecha de creación", "fecha creacion"],
   fecha: ["fecha"],
+  fechaAsignacion: ["asignado"],
 };
 
 function buildHeaderMap(headers: string[]): Record<string, string> {
@@ -96,6 +97,7 @@ export function parseCsvText(text: string): ParseResult {
       conductor: headerMap.conductor ? row[headerMap.conductor]?.trim() || "" : "",
       fechaCreacion: headerMap.fechaCreacion ? parseDateValue(row[headerMap.fechaCreacion]) : null,
       fecha: headerMap.fecha ? parseDateValue(row[headerMap.fecha]) : null,
+      fechaAsignacion: headerMap.fechaAsignacion ? parseDateValue(row[headerMap.fechaAsignacion]) : null,
     });
   }
 
