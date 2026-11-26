@@ -221,7 +221,11 @@ export function Sidebar({
         {isAdmin && !collapsed && (
           <button
             onClick={onOpenUsers}
-            className="w-full rounded-md border border-[var(--sidebar-border)] px-3 py-1.5 text-xs font-medium text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
+            className={`w-full rounded-md border px-3 py-1.5 text-xs font-medium ${
+              activeId === "settings-users"
+                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                : "border-[var(--sidebar-border)] text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
+            }`}
           >
             Gestionar usuarios
           </button>
@@ -230,7 +234,11 @@ export function Sidebar({
           <button
             onClick={onOpenUsers}
             title="Gestionar usuarios"
-            className="w-full rounded-md border border-[var(--sidebar-border)] py-1.5 text-xs text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
+            className={`w-full rounded-md border py-1.5 text-xs ${
+              activeId === "settings-users"
+                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                : "border-[var(--sidebar-border)] text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
+            }`}
           >
             👤
           </button>

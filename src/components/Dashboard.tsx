@@ -6,7 +6,9 @@ import type { ProjectMeta } from "@/lib/types";
 import { ProjectView } from "./ProjectView";
 import { UnifiedView } from "./UnifiedView";
 import { Sidebar, type CurrentUser } from "./Sidebar";
-import { UsersPanel } from "./UsersPanel";
+import { UsersSettings } from "./UsersSettings";
+
+const SETTINGS_USERS_ID = "settings-users";
 
 export function Dashboard() {
   const router = useRouter();
@@ -15,7 +17,6 @@ export function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [unifiedKey, setUnifiedKey] = useState(0);
   const [user, setUser] = useState<CurrentUser | null>(null);
-  const [showUsers, setShowUsers] = useState(false);
 
   async function loadProjects() {
     const res = await fetch("/api/projects");
@@ -95,10 +96,12 @@ export function Dashboard() {
         onMasterUploadDone={() => setUnifiedKey((k) => k + 1)}
         user={user}
         onLogout={handleLogout}
-        onOpenUsers={() => setShowUsers(true)}
+        onOpenUsers={() => setActiveId(SETTINGS_USERS_ID)}
       />
       <main className="h-screen flex-1 overflow-y-auto p-6">
-        {activeId === "unified" ? (
+        {activeId === SETTINGS_USERS_ID ? (
+          <UsersSettings />
+        ) : activeId === "unified" ? (
           <UnifiedView refreshKey={unifiedKey} />
         ) : (
           <ProjectView
@@ -108,7 +111,6 @@ export function Dashboard() {
           />
         )}
       </main>
-      {showUsers && <UsersPanel onClose={() => setShowUsers(false)} />}
     </div>
   );
 }

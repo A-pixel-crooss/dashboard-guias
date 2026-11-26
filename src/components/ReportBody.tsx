@@ -4,7 +4,6 @@ import { useState } from "react";
 import type { GuiaRecord, ProjectReport } from "@/lib/types";
 import { StatCard } from "./StatCard";
 import { EstadoChart } from "./charts/EstadoChart";
-import { NovedadChart } from "./charts/NovedadChart";
 import { DailyChart } from "./charts/DailyChart";
 import { GuiasTable } from "./GuiasTable";
 import { DrilldownModal } from "./DrilldownModal";
@@ -72,12 +71,6 @@ export function ReportBody({
           Todas las guías del período{projectId ? " — clic en una barra para ver el detalle" : ""}
         </p>
         <EstadoChart data={report.byEstado} onBarClick={projectId ? handleEstadoClick : undefined} />
-      </div>
-
-      <div className="panel p-4">
-        <h3 className="panel-title">Finalizadas por tipo de novedad</h3>
-        <p className="panel-sub mb-2">Solo guías con una novedad real (se excluyen las entregas sin problema)</p>
-        <NovedadChart data={report.finalizadoPorNovedad} />
       </div>
 
       <div className="panel p-4">

@@ -16,6 +16,9 @@ export async function POST(req: NextRequest) {
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
     return NextResponse.json({ error: "Credenciales inválidas" }, { status: 401 });
   }
+  if (user.active === false) {
+    return NextResponse.json({ error: "Este usuario está inactivo. Contacta a un administrador." }, { status: 401 });
+  }
 
   const token = createSessionToken({ userId: user.id, email: user.email, role: user.role });
   const res = NextResponse.json({

@@ -1,19 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, AuthError } from "@/lib/currentUser";
-import { deleteUser, updateUserPassword, updateUserRole } from "@/lib/users";
+import { deleteUser, updateUserPassword, updateUserProfile } from "@/lib/users";
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let admin;
   try {
-    await requireAdmin();
+    admin = await requireAdmin();
   } catch (e) {
     if (e instanceof AuthError) return NextResponse.json({ error: e.message }, { status: e.status });
     throw e;
   }
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
+
+  if (id === admin.userId && (body.active === false || body.role === "viewer")) {
+    return NextResponse.json({ error: "No puedes inactivarte ni quitarte el rol de administrador" }, { status: 400 });
+  }
 
   try {
     if (typeof body.password === "string" && body.password) {
@@ -22,8 +27,13 @@ export async function PATCH(
       }
       await updateUserPassword(id, body.password);
     }
-    if (body.role === "admin" || body.role === "viewer") {
-      await updateUserRole(id, body.role);
+    const profilePatch: { name?: string; email?: string; role?: "admin" | "viewer"; active?: boolean } = {};
+    if (typeof body.name === "string") profilePatch.name = body.name;
+    if (typeof body.email === "string" && body.email) profilePatch.email = body.email;
+    if (body.role === "admin" || body.role === "viewer") profilePatch.role = body.role;
+    if (typeof body.active === "boolean") profilePatch.active = body.active;
+    if (Object.keys(profilePatch).length > 0) {
+      await updateUserProfile(id, profilePatch);
     }
     return NextResponse.json({ ok: true });
   } catch (e) {

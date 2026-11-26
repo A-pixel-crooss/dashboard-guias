@@ -7,6 +7,7 @@ export interface UserRecord {
   email: string;
   name: string;
   role: "admin" | "viewer";
+  active: boolean;
   passwordHash: string;
   createdAt: string;
 }
@@ -58,6 +59,7 @@ export async function createUser(input: {
     email: input.email.trim(),
     name: input.name.trim() || input.email.trim(),
     role: input.role,
+    active: true,
     passwordHash: await hashPassword(input.password),
     createdAt: new Date().toISOString(),
   };
@@ -82,10 +84,36 @@ export async function updateUserPassword(id: string, newPassword: string): Promi
   await writeJson(PATHS.users, users);
 }
 
-export async function updateUserRole(id: string, role: "admin" | "viewer"): Promise<void> {
+export interface UserProfileUpdate {
+  name?: string;
+  email?: string;
+  role?: "admin" | "viewer";
+  active?: boolean;
+}
+
+export async function updateUserProfile(id: string, patch: UserProfileUpdate): Promise<PublicUser> {
   const users = await listAll();
   const user = users.find((u) => u.id === id);
   if (!user) throw new Error("Usuario no encontrado");
-  user.role = role;
+
+  if (patch.email !== undefined) {
+    const normalized = patch.email.trim().toLowerCase();
+    if (!normalized) throw new Error("El correo no puede estar vacío");
+    if (users.some((u) => u.id !== id && u.email.toLowerCase() === normalized)) {
+      throw new Error("Ya existe un usuario con ese correo");
+    }
+    user.email = patch.email.trim();
+  }
+  if (patch.name !== undefined) {
+    user.name = patch.name.trim() || user.email;
+  }
+  if (patch.role !== undefined) {
+    user.role = patch.role;
+  }
+  if (patch.active !== undefined) {
+    user.active = patch.active;
+  }
+
   await writeJson(PATHS.users, users);
+  return toPublic(user);
 }
