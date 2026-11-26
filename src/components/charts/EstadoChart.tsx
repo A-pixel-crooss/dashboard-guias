@@ -12,22 +12,23 @@ import {
 } from "recharts";
 import type { StatusCount } from "@/lib/types";
 
-const COLOR_FINALIZADO = "#10b981"; // emerald-500
-const COLOR_DEFAULT = "#6366f1"; // indigo-500
+const COLOR_FINALIZADO = "#15803d"; // var(--good)
+const COLOR_DEFAULT = "#4f46e5"; // var(--accent)
 
 export function EstadoChart({ data }: { data: StatusCount[] }) {
   if (data.length === 0) {
     return <EmptyState />;
   }
+  const height = Math.max(220, data.length * 34);
   return (
-    <ResponsiveContainer width="100%" height={280}>
+    <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} layout="vertical" margin={{ left: 24, right: 16, top: 8, bottom: 8 }}>
-        <CartesianGrid strokeDasharray="3 3" horizontal={false} className="stroke-zinc-200 dark:stroke-zinc-800" />
+        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--border)" />
         <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} />
         <YAxis
           type="category"
           dataKey="estado"
-          width={140}
+          width={150}
           tick={{ fontSize: 12 }}
         />
         <Tooltip
@@ -49,7 +50,7 @@ export function EstadoChart({ data }: { data: StatusCount[] }) {
 
 export function EmptyState() {
   return (
-    <div className="flex h-40 items-center justify-center text-sm text-zinc-400">
+    <div className="flex h-40 items-center justify-center text-sm text-[var(--muted)]">
       Sin datos todavía — sube un archivo para ver el reporte.
     </div>
   );

@@ -13,19 +13,20 @@ import {
 import type { NovedadCount } from "@/lib/types";
 import { EmptyState } from "./EstadoChart";
 
-const COLOR_SIN_NOVEDAD = "#10b981"; // emerald-500
-const COLOR_NOVEDAD = "#f59e0b"; // amber-500
+const COLOR_SIN_NOVEDAD = "#15803d"; // var(--good)
+const COLOR_NOVEDAD = "#b45309"; // var(--warn)
 
 export function NovedadChart({ data }: { data: NovedadCount[] }) {
   if (data.length === 0) {
     return <EmptyState />;
   }
+  const height = Math.max(220, data.length * 34);
   return (
-    <ResponsiveContainer width="100%" height={240}>
+    <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} layout="vertical" margin={{ left: 24, right: 16, top: 8, bottom: 8 }}>
-        <CartesianGrid strokeDasharray="3 3" horizontal={false} className="stroke-zinc-200 dark:stroke-zinc-800" />
+        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--border)" />
         <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} />
-        <YAxis type="category" dataKey="novedad" width={160} tick={{ fontSize: 12 }} />
+        <YAxis type="category" dataKey="novedad" width={170} tick={{ fontSize: 12 }} />
         <Tooltip formatter={(value) => [value, "Guías"]} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
         <Bar dataKey="count" radius={[0, 4, 4, 0]}>
           {data.map((entry, idx) => (

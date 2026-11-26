@@ -80,11 +80,11 @@ export function Dashboard() {
   }
 
   if (loading) {
-    return <p className="py-10 text-center text-sm text-zinc-400">Cargando proyectos…</p>;
+    return <p className="py-10 text-center text-sm text-[var(--muted)]">Cargando proyectos…</p>;
   }
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-screen overflow-hidden">
       <Sidebar
         projects={projects}
         activeId={activeId}
@@ -97,7 +97,7 @@ export function Dashboard() {
         onLogout={handleLogout}
         onOpenUsers={() => setShowUsers(true)}
       />
-      <main className="flex-1 overflow-y-auto p-6">
+      <main className="h-screen flex-1 overflow-y-auto p-6">
         {activeId === "unified" ? (
           <UnifiedView refreshKey={unifiedKey} />
         ) : (

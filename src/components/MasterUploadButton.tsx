@@ -3,8 +3,13 @@
 import { useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
 
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export function MasterUploadButton({ onDone }: { onDone: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [date, setDate] = useState(today());
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
@@ -20,11 +25,12 @@ export function MasterUploadButton({ onDone }: { onDone: () => void }) {
       await uploadPresigned(pathname, file, {
         access: "private",
         handleUploadUrl: "/api/upload-master",
+        clientPayload: date,
         onUploadProgress: ({ percentage }) => setProgress(percentage),
       });
       setMessage({
         type: "ok",
-        text: "Archivo subido. Procesando las hojas en segundo plano, los proyectos se actualizarán en unos minutos.",
+        text: `Archivo subido para el ${date}. Procesando las hojas en segundo plano, los proyectos se actualizarán en unos minutos.`,
       });
       onDone();
     } catch {
@@ -36,9 +42,17 @@ export function MasterUploadButton({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
+      <input
+        type="date"
+        value={date}
+        max={today()}
+        onChange={(e) => setDate(e.target.value)}
+        title="Día que corresponde esta carga (por defecto hoy). Cambia la fecha solo si vas a corregir un día ya subido."
+        className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
+      />
       <label
-        className={`inline-block cursor-pointer rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 ${busy ? "opacity-60 pointer-events-none" : ""}`}
+        className={`block cursor-pointer rounded-md bg-[var(--good)] px-3 py-1.5 text-center text-sm font-medium text-white hover:brightness-110 ${busy ? "opacity-60 pointer-events-none" : ""}`}
       >
         {busy ? `Subiendo… ${progress.toFixed(0)}%` : "Subir Excel maestro (.xlsx)"}
         <input
@@ -51,9 +65,7 @@ export function MasterUploadButton({ onDone }: { onDone: () => void }) {
         />
       </label>
       {message && (
-        <p
-          className={`text-xs ${message.type === "ok" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}
-        >
+        <p className={`text-xs ${message.type === "ok" ? "text-[var(--good)]" : "text-[var(--bad)]"}`}>
           {message.text}
         </p>
       )}

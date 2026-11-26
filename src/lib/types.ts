@@ -38,6 +38,11 @@ export interface DailyCount {
   count: number;
 }
 
+export interface ConductorCount {
+  conductor: string;
+  count: number;
+}
+
 export interface AgingGuia extends GuiaRecord {
   diasAbierta: number;
   proyecto?: string;
@@ -56,6 +61,7 @@ export interface ProjectReport {
   abiertasMas2Dias: AgingGuia[];
   picoPorDia: DailyCount[];
   diaPico: DailyCount | null;
+  pendientesPorConductor: ConductorCount[];
   generadoEn: string;
 }
 

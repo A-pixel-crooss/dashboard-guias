@@ -86,35 +86,38 @@ export function UsersPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-2xl rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl">
-        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-5 py-3">
-          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">Usuarios</h2>
-          <button onClick={onClose} className="text-zinc-400 hover:text-zinc-600">
+      <div className="panel w-full max-w-2xl">
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3">
+          <h2 className="panel-title">Usuarios</h2>
+          <button onClick={onClose} className="text-[var(--muted)] hover:text-[var(--ink)]">
             ✕
           </button>
         </div>
 
-        <div className="max-h-[70vh] overflow-y-auto p-5 space-y-5">
-          <form onSubmit={handleCreate} className="grid grid-cols-2 gap-3 rounded-lg border border-zinc-200 dark:border-zinc-800 p-3">
-            <div className="col-span-2 text-xs font-semibold text-zinc-500">Crear usuario</div>
+        <div className="max-h-[70vh] space-y-5 overflow-y-auto p-5">
+          <form
+            onSubmit={handleCreate}
+            className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--border)] p-3"
+          >
+            <div className="col-span-2 label-xs">Crear usuario</div>
             <input
               type="email"
               required
               placeholder="correo@empresa.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="col-span-2 rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm outline-none"
+              className="col-span-2 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
             />
             <input
               placeholder="Nombre (opcional)"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm outline-none"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
             />
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as "admin" | "viewer")}
-              className="rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm outline-none"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
             >
               <option value="viewer">Visualizador (ve y comenta)</option>
               <option value="admin">Administrador (sube y edita)</option>
@@ -126,50 +129,48 @@ export function UsersPanel({ onClose }: { onClose: () => void }) {
               placeholder="Contraseña (mín. 8 caracteres)"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="col-span-2 rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm outline-none"
+              className="col-span-2 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
             />
-            {error && <p className="col-span-2 text-xs text-rose-500">{error}</p>}
+            {error && <p className="col-span-2 text-xs text-[var(--bad)]">{error}</p>}
             <button
               type="submit"
               disabled={creating}
-              className="col-span-2 rounded-md bg-indigo-600 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+              className="col-span-2 rounded-md bg-[var(--accent)] py-1.5 text-sm font-medium text-white hover:brightness-110 disabled:opacity-60"
             >
               {creating ? "Creando…" : "Crear usuario"}
             </button>
           </form>
 
           <div>
-            <p className="mb-2 text-xs font-semibold text-zinc-500">
-              Usuarios existentes {loading && "(cargando…)"}
-            </p>
+            <p className="label-xs mb-2">Usuarios existentes {loading && "(cargando…)"}</p>
             <div className="space-y-1">
               {users.map((u) => (
                 <div
                   key={u.id}
-                  className="flex items-center justify-between gap-2 rounded-md border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-sm"
+                  className="flex items-center justify-between gap-2 rounded-md border border-[var(--border)] px-3 py-2 text-sm"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-zinc-800 dark:text-zinc-100">{u.email}</p>
-                    <p className="text-xs text-zinc-400">{u.name}</p>
+                    <p className="truncate font-medium text-[var(--ink)]">{u.email}</p>
+                    <p className="text-xs text-[var(--muted)]">{u.name}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <select
                       value={u.role}
                       onChange={(e) => handleRoleChange(u.id, e.target.value as "admin" | "viewer")}
-                      className="rounded border border-zinc-300 dark:border-zinc-700 bg-transparent px-1.5 py-1 text-xs"
+                      className="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-1 text-xs"
                     >
                       <option value="viewer">Visualizador</option>
                       <option value="admin">Administrador</option>
                     </select>
                     <button
                       onClick={() => handleResetPassword(u.id, u.email)}
-                      className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                      className="rounded border border-[var(--border)] px-2 py-1 text-xs text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
                     >
                       Cambiar contraseña
                     </button>
                     <button
                       onClick={() => handleDelete(u.id)}
-                      className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                      className="rounded border border-[var(--border)] px-2 py-1 text-xs text-[var(--bad)] hover:bg-[var(--bad-bg)]"
                     >
                       Eliminar
                     </button>

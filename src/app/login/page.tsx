@@ -34,42 +34,39 @@ function LoginForm() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 dark:bg-zinc-950 px-4">
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-sm space-y-4"
-      >
+    <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] px-4">
+      <form onSubmit={handleSubmit} className="panel w-full max-w-sm space-y-4 p-6">
         <div>
-          <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+          <h1 className="font-display text-xl font-bold uppercase tracking-wide text-[var(--ink)]">
             Dashboard de Guías
           </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">Inicia sesión para continuar</p>
+          <p className="panel-sub">Inicia sesión para continuar</p>
         </div>
         <div className="space-y-1">
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Correo</label>
+          <label className="label-xs">Correo</label>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-indigo-500"
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
           />
         </div>
         <div className="space-y-1">
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">Contraseña</label>
+          <label className="label-xs">Contraseña</label>
           <input
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm outline-none focus:border-indigo-500"
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
           />
         </div>
-        {error && <p className="text-sm text-rose-500">{error}</p>}
+        {error && <p className="text-sm text-[var(--bad)]">{error}</p>}
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-md bg-indigo-600 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+          className="w-full rounded-md bg-[var(--accent)] py-2 text-sm font-medium text-white hover:brightness-110 disabled:opacity-60"
         >
           {busy ? "Entrando…" : "Entrar"}
         </button>

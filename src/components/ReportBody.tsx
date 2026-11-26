@@ -5,6 +5,7 @@ import { StatCard } from "./StatCard";
 import { EstadoChart } from "./charts/EstadoChart";
 import { NovedadChart } from "./charts/NovedadChart";
 import { DailyChart } from "./charts/DailyChart";
+import { ConductorChart } from "./charts/ConductorChart";
 import { GuiasTable } from "./GuiasTable";
 import { formatDateShort, formatNumber, formatPercent } from "@/lib/format";
 
@@ -21,7 +22,7 @@ export function ReportBody({
   projectId?: string;
 }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <StatCard label="Total guías" value={formatNumber(report.totalGuias)} />
         <StatCard
@@ -49,26 +50,28 @@ export function ReportBody({
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-sm">
-          <h3 className="mb-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
-            Cantidad por estado
-          </h3>
-          <EstadoChart data={report.byEstado} />
-        </div>
-        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-sm">
-          <h3 className="mb-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
-            Finalizadas por tipo de novedad
-          </h3>
-          <NovedadChart data={report.finalizadoPorNovedad} />
-        </div>
+      <div className="panel p-4">
+        <h3 className="panel-title">Cantidad por estado</h3>
+        <p className="panel-sub mb-2">Todas las guías del período</p>
+        <EstadoChart data={report.byEstado} />
       </div>
 
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 shadow-sm">
-        <h3 className="mb-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
-          Pico de guías creadas por día
-        </h3>
+      <div className="panel p-4">
+        <h3 className="panel-title">Finalizadas por tipo de novedad</h3>
+        <p className="panel-sub mb-2">Solo guías en estado completado</p>
+        <NovedadChart data={report.finalizadoPorNovedad} />
+      </div>
+
+      <div className="panel p-4">
+        <h3 className="panel-title">Pico de guías creadas por día</h3>
+        <p className="panel-sub mb-2">Columna &quot;Fecha&quot; — el día pico se resalta</p>
         <DailyChart data={report.picoPorDia} peak={report.diaPico} />
+      </div>
+
+      <div className="panel p-4">
+        <h3 className="panel-title">Guías pendientes por conductor / recurso</h3>
+        <p className="panel-sub mb-2">Quién tiene actualmente las guías sin finalizar (top 15)</p>
+        <ConductorChart data={report.pendientesPorConductor} />
       </div>
 
       <GuiasTable

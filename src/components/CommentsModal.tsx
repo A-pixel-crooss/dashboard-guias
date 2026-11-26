@@ -14,10 +14,12 @@ export function CommentsModal({
   projectId,
   guia,
   onClose,
+  onCountChange,
 }: {
   projectId: string;
   guia: string;
   onClose: () => void;
+  onCountChange?: (count: number) => void;
 }) {
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,6 +32,7 @@ export function CommentsModal({
     if (res.ok) {
       const data = await res.json();
       setComments(data.comments);
+      onCountChange?.(data.comments.length);
     }
     setLoading(false);
   }
@@ -61,42 +64,47 @@ export function CommentsModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl">
-        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-4 py-3">
-          <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-            Guía <span className="font-mono">{guia}</span>
+      <div className="panel w-full max-w-md">
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+          <h2 className="panel-title">
+            Guía <span className="font-mono normal-case tracking-normal">{guia}</span>{" "}
+            <span className="font-sans text-xs font-normal normal-case tracking-normal text-[var(--muted)]">
+              ({comments.length} comentario{comments.length === 1 ? "" : "s"})
+            </span>
           </h2>
-          <button onClick={onClose} className="text-zinc-400 hover:text-zinc-600">
+          <button onClick={onClose} className="text-[var(--muted)] hover:text-[var(--ink)]">
             ✕
           </button>
         </div>
 
         <div className="max-h-80 overflow-y-auto p-4 space-y-3">
-          {loading && <p className="text-xs text-zinc-400">Cargando…</p>}
+          {loading && <p className="text-xs text-[var(--muted)]">Cargando…</p>}
           {!loading && comments.length === 0 && (
-            <p className="text-xs text-zinc-400">Sin comentarios todavía. Sé el primero en justificar esta guía.</p>
+            <p className="text-xs text-[var(--muted)]">
+              Sin comentarios todavía. Sé el primero en justificar esta guía.
+            </p>
           )}
           {comments.map((c) => (
-            <div key={c.id} className="rounded-md bg-zinc-50 dark:bg-zinc-800 p-2 text-sm">
-              <p className="text-zinc-700 dark:text-zinc-200">{c.text}</p>
-              <p className="mt-1 text-[11px] text-zinc-400">
+            <div key={c.id} className="rounded-md bg-[var(--surface-muted)] p-2 text-sm">
+              <p className="text-[var(--ink-soft)]">{c.text}</p>
+              <p className="mt-1 text-[11px] text-[var(--muted)]">
                 {c.userName} · {formatDateTime(c.createdAt)}
               </p>
             </div>
           ))}
         </div>
 
-        <form onSubmit={handleSubmit} className="border-t border-zinc-200 dark:border-zinc-800 p-3 flex gap-2">
+        <form onSubmit={handleSubmit} className="flex gap-2 border-t border-[var(--border)] p-3">
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Escribe una justificación…"
-            className="flex-1 rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 py-1.5 text-sm outline-none focus:border-indigo-500"
+            className="flex-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none focus:border-[var(--accent)]"
           />
           <button
             type="submit"
             disabled={sending || !text.trim()}
-            className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:brightness-110 disabled:opacity-50"
           >
             Enviar
           </button>

@@ -1,5 +1,6 @@
 import type {
   AgingGuia,
+  ConductorCount,
   DailyCount,
   GuiaRecord,
   NovedadCount,
@@ -75,6 +76,12 @@ export function computeReport(
     return max;
   }, null);
 
+  const conductorMap = countBy(pendientes, (r) => r.conductor.trim() || "Sin asignar");
+  const pendientesPorConductor: ConductorCount[] = Array.from(conductorMap.entries())
+    .map(([conductor, count]) => ({ conductor, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 15);
+
   return {
     totalGuias,
     totalFinalizado: finalizados.length,
@@ -87,6 +94,7 @@ export function computeReport(
     abiertasMas2Dias,
     picoPorDia,
     diaPico,
+    pendientesPorConductor,
     generadoEn: now.toISOString(),
   };
 }

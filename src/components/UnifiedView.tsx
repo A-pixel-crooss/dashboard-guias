@@ -34,47 +34,43 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
   }, [refreshKey]);
 
   if (loading && !report) {
-    return <p className="py-10 text-center text-sm text-zinc-400">Cargando…</p>;
+    return <p className="py-10 text-center text-sm text-[var(--muted)]">Cargando…</p>;
   }
   if (error) {
-    return <p className="py-10 text-center text-sm text-rose-500">{error}</p>;
+    return <p className="py-10 text-center text-sm text-[var(--bad)]">{error}</p>;
   }
   if (!report) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+        <h2 className="font-display text-xl font-bold uppercase tracking-wide text-[var(--ink)]">
           Todos los proyectos
         </h2>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Vista consolidada de los {report.porProyecto.length} proyectos.
-        </p>
+        <p className="panel-sub">Vista consolidada de los {report.porProyecto.length} proyectos.</p>
       </div>
 
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="panel overflow-x-auto">
+        <table className="data-table">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              <th className="px-4 py-2 font-medium">Proyecto</th>
-              <th className="px-4 py-2 font-medium">Total</th>
-              <th className="px-4 py-2 font-medium">Finalizadas</th>
-              <th className="px-4 py-2 font-medium">% Finalizado</th>
-              <th className="px-4 py-2 font-medium">En otro estado</th>
-              <th className="px-4 py-2 font-medium">Abiertas +2 días</th>
+            <tr>
+              <th>Proyecto</th>
+              <th>Total</th>
+              <th>Finalizadas</th>
+              <th>% Finalizado</th>
+              <th>En otro estado</th>
+              <th>Abiertas +2 días</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <tbody>
             {report.porProyecto.map((p) => (
-              <tr key={p.id} className="text-zinc-700 dark:text-zinc-200">
-                <td className="px-4 py-2 font-medium">{p.name}</td>
-                <td className="px-4 py-2">{formatNumber(p.totalGuias)}</td>
-                <td className="px-4 py-2">{formatNumber(p.totalFinalizado)}</td>
-                <td className="px-4 py-2">{formatPercent(p.porcentajeFinalizado)}</td>
-                <td className="px-4 py-2">{formatNumber(p.totalPendientes)}</td>
-                <td
-                  className={`px-4 py-2 font-semibold ${p.totalAbiertasMas2Dias > 0 ? "text-rose-600 dark:text-rose-400" : ""}`}
-                >
+              <tr key={p.id}>
+                <td className="font-semibold text-[var(--ink)]">{p.name}</td>
+                <td>{formatNumber(p.totalGuias)}</td>
+                <td>{formatNumber(p.totalFinalizado)}</td>
+                <td>{formatPercent(p.porcentajeFinalizado)}</td>
+                <td>{formatNumber(p.totalPendientes)}</td>
+                <td className={p.totalAbiertasMas2Dias > 0 ? "font-semibold text-[var(--bad)]" : ""}>
                   {formatNumber(p.totalAbiertasMas2Dias)}
                 </td>
               </tr>

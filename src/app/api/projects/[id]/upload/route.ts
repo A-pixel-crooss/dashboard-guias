@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decodeFileBuffer, parseCsvText } from "@/lib/parse";
 import { getProject, updateProjectMeta } from "@/lib/projects";
-import { writeJson, PATHS } from "@/lib/storage";
 import { adminGuard } from "@/lib/currentUser";
+import { normalizeDate, saveSnapshot } from "@/lib/snapshots";
 
 const MAX_FILE_SIZE = 4 * 1024 * 1024; // margen bajo el límite de 4.5MB de Vercel Functions
 
@@ -59,11 +59,12 @@ export async function POST(
     );
   }
 
-  await writeJson(PATHS.projectData(id), records);
+  const date = normalizeDate(formData?.get("date"));
+  const { latest } = await saveSnapshot(id, date, file.name, records);
   const updated = await updateProjectMeta(id, {
-    lastUploadAt: new Date().toISOString(),
-    lastFileName: file.name,
-    rowCount: records.length,
+    lastUploadAt: latest.uploadedAt,
+    lastFileName: latest.fileName,
+    rowCount: latest.rowCount,
   });
 
   return NextResponse.json({
@@ -71,5 +72,6 @@ export async function POST(
     totalRows,
     importedRows: records.length,
     skippedRows,
+    date,
   });
 }

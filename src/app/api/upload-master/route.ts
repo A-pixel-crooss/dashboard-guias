@@ -6,6 +6,7 @@ import { adminGuard } from "@/lib/currentUser";
 import { ingestWorkbook } from "@/lib/excelIngest";
 import { getProjectByProfileKey, updateProjectMeta } from "@/lib/projects";
 import { writeJson, PATHS } from "@/lib/storage";
+import { normalizeDate, saveSnapshot } from "@/lib/snapshots";
 
 const MAX_MASTER_SIZE = 200 * 1024 * 1024;
 
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
     const result = await handleUploadPresigned({
       body,
       request,
-      getSignedToken: async (pathname) => {
+      getSignedToken: async (pathname, clientPayload) => {
         if (!pathname.startsWith("uploads/master/")) {
           throw new Error("Ruta de subida no permitida");
         }
@@ -33,10 +34,10 @@ export async function POST(request: NextRequest) {
           maximumSizeInBytes: MAX_MASTER_SIZE,
           validUntil: Date.now() + 30 * 60 * 1000,
         });
-        return { token };
+        return { token, urlOptions: { tokenPayload: clientPayload } };
       },
-      onUploadCompleted: async ({ blob }) => {
-        await processMasterUpload(blob.pathname);
+      onUploadCompleted: async ({ blob, tokenPayload }) => {
+        await processMasterUpload(blob.pathname, normalizeDate(tokenPayload));
       },
     });
     return NextResponse.json(result);
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function processMasterUpload(pathname: string): Promise<void> {
+async function processMasterUpload(pathname: string, date: string): Promise<void> {
   const file = await get(pathname, { access: "private", useCache: false });
   if (!file || file.statusCode !== 200) {
     throw new Error(`No se pudo leer el archivo subido: ${pathname}`);
@@ -56,21 +57,22 @@ async function processMasterUpload(pathname: string): Promise<void> {
     file.stream as unknown as import("stream/web").ReadableStream<Uint8Array>
   );
   const summary = await ingestWorkbook(nodeStream);
+  const fileName = pathname.split("/").pop() ?? pathname;
 
-  const now = new Date().toISOString();
   for (const r of summary.results) {
     const project = await getProjectByProfileKey(r.key);
     if (!project) continue;
-    await writeJson(PATHS.projectData(project.id), r.records);
+    const { latest } = await saveSnapshot(project.id, date, fileName, r.records);
     await updateProjectMeta(project.id, {
-      lastUploadAt: now,
-      lastFileName: pathname.split("/").pop() ?? pathname,
-      rowCount: r.records.length,
+      lastUploadAt: latest.uploadedAt,
+      lastFileName: latest.fileName,
+      rowCount: latest.rowCount,
     });
   }
 
   await writeJson(PATHS.lastIngest, {
-    at: now,
+    at: new Date().toISOString(),
+    date,
     pathname,
     sheetsSeen: summary.sheetsSeen,
     sheetsIgnored: summary.sheetsIgnored,

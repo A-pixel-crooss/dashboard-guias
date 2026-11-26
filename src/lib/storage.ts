@@ -61,4 +61,6 @@ export const PATHS = {
   users: "auth/users.json",
   comments: (projectId: string) => `comments/${projectId}.json`,
   lastIngest: "config/last-ingest.json",
+  snapshotData: (projectId: string, date: string) => `data/${projectId}/snapshots/${date}.json`,
+  snapshotIndex: (projectId: string) => `data/${projectId}/snapshots/index.json`,
 };

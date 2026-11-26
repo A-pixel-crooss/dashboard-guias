@@ -14,17 +14,17 @@ import type { DailyCount } from "@/lib/types";
 import { formatDateShort } from "@/lib/format";
 import { EmptyState } from "./EstadoChart";
 
-const COLOR_DEFAULT = "#6366f1"; // indigo-500
-const COLOR_PICO = "#ef4444"; // red-500
+const COLOR_DEFAULT = "#4f46e5"; // var(--accent)
+const COLOR_PICO = "#b91c1c"; // var(--bad)
 
 export function DailyChart({ data, peak }: { data: DailyCount[]; peak: DailyCount | null }) {
   if (data.length === 0) {
     return <EmptyState />;
   }
   return (
-    <ResponsiveContainer width="100%" height={240}>
+    <ResponsiveContainer width="100%" height={280}>
       <BarChart data={data} margin={{ left: 0, right: 16, top: 8, bottom: 8 }}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-zinc-200 dark:stroke-zinc-800" />
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
         <XAxis
           dataKey="fecha"
           tickFormatter={formatDateShort}
