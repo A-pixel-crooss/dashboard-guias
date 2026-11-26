@@ -69,6 +69,21 @@ export function UsersPanel({ onClose }: { onClose: () => void }) {
     await load();
   }
 
+  async function handleResetPassword(id: string, email: string) {
+    const newPassword = prompt(`Nueva contraseña para ${email} (mínimo 8 caracteres):`);
+    if (!newPassword) return;
+    if (newPassword.length < 8) {
+      alert("La contraseña debe tener al menos 8 caracteres.");
+      return;
+    }
+    const res = await fetch(`/api/users/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: newPassword }),
+    });
+    if (res.ok) alert("Contraseña actualizada.");
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-2xl rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl">
@@ -146,6 +161,12 @@ export function UsersPanel({ onClose }: { onClose: () => void }) {
                       <option value="viewer">Visualizador</option>
                       <option value="admin">Administrador</option>
                     </select>
+                    <button
+                      onClick={() => handleResetPassword(u.id, u.email)}
+                      className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                      Cambiar contraseña
+                    </button>
                     <button
                       onClick={() => handleDelete(u.id)}
                       className="rounded border border-zinc-300 dark:border-zinc-700 px-2 py-1 text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
