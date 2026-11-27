@@ -18,10 +18,22 @@ function defaultProjects(): ProjectMeta[] {
 
 export async function listProjects(): Promise<ProjectMeta[]> {
   const existing = await readJson<ProjectMeta[]>(PATHS.config);
-  if (existing && existing.length > 0) return existing;
-  const seeded = defaultProjects();
-  await writeJson(PATHS.config, seeded);
-  return seeded;
+  if (!existing || existing.length === 0) {
+    const seeded = defaultProjects();
+    await writeJson(PATHS.config, seeded);
+    return seeded;
+  }
+
+  // Registra automáticamente cualquier perfil nuevo agregado en profiles.ts
+  // (ej. un nuevo proyecto dentro de una hoja compartida) sin tocar los existentes.
+  const existingKeys = new Set(existing.map((p) => p.profileKey).filter(Boolean));
+  const missing = defaultProjects().filter((p) => !existingKeys.has(p.profileKey));
+  if (missing.length > 0) {
+    const merged = [...existing, ...missing];
+    await writeJson(PATHS.config, merged);
+    return merged;
+  }
+  return existing;
 }
 
 async function saveProjects(projects: ProjectMeta[]): Promise<void> {
