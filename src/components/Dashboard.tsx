@@ -8,9 +8,11 @@ import { UnifiedView } from "./UnifiedView";
 import { Sidebar, type CurrentUser } from "./Sidebar";
 import { UsersSettings } from "./UsersSettings";
 import { AlertsView } from "./AlertsView";
+import { LegalizacionView } from "./LegalizacionView";
 
 const SETTINGS_USERS_ID = "settings-users";
 const ALERTS_ID = "alerts";
+const LEGALIZACION_ID = "legalizacion";
 
 export function Dashboard() {
   const router = useRouter();
@@ -105,6 +107,8 @@ export function Dashboard() {
           <UsersSettings />
         ) : activeId === ALERTS_ID ? (
           <AlertsView />
+        ) : activeId === LEGALIZACION_ID ? (
+          <LegalizacionView />
         ) : activeId === "unified" ? (
           <UnifiedView refreshKey={unifiedKey} />
         ) : (

@@ -130,6 +130,18 @@ export function Sidebar({
           {collapsed ? "⚠" : "Alertas y gestión"}
         </button>
 
+        <button
+          onClick={() => onSelect("legalizacion")}
+          title="Legalización"
+          className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm font-medium ${
+            activeId === "legalizacion"
+              ? "bg-[var(--accent)] text-white"
+              : "bg-[var(--sidebar-hover)] text-[var(--sidebar-ink)] hover:brightness-125"
+          }`}
+        >
+          {collapsed ? "✓" : "Legalización"}
+        </button>
+
         {!collapsed && (
           <p className="mt-3 mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--sidebar-muted)]">
             Proyectos
