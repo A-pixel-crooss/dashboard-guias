@@ -20,9 +20,9 @@ const NOVEDAD_EXCLUIDA_DE_GRAFICA = new Set(
   )
 );
 
-/** Columna de referencia para antigüedad y pico por día: "Fecha", con respaldo en "Fecha de creación". */
+/** Columna de referencia para antigüedad y pico por día: "Fecha de creación", con respaldo en "Fecha". */
 export function referenceDate(r: Pick<GuiaRecord, "fecha" | "fechaCreacion">): string | null {
-  return r.fecha ?? r.fechaCreacion;
+  return r.fechaCreacion ?? r.fecha;
 }
 
 function dayKey(d: Date): string {

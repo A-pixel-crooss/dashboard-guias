@@ -24,7 +24,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 function diasAbiertaFor(r: Row): number | null {
   if (hasDiasAbierta(r)) return r.diasAbierta;
-  const ref = r.fecha ?? r.fechaCreacion;
+  const ref = r.fechaCreacion ?? r.fecha;
   if (!ref) return null;
   return Math.floor((Date.now() - new Date(ref).getTime()) / DAY_MS);
 }
@@ -33,6 +33,7 @@ type SortKey =
   | "guia"
   | "estado"
   | "cliente"
+  | "ciudad"
   | "conductor"
   | "fechaCreacion"
   | "fechaAsignacion"
@@ -61,6 +62,7 @@ export function GuiasTable({
   const [commentTarget, setCommentTarget] = useState<{ projectId: string; guia: string } | null>(null);
   const [search, setSearch] = useState("");
   const [estadoFilter, setEstadoFilter] = useState("");
+  const [ciudadFilter, setCiudadFilter] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("fechaCreacion");
@@ -71,7 +73,7 @@ export function GuiasTable({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia la ventana visible al cambiar filtros/orden
     setVisibleCount(PAGE_STEP);
-  }, [search, estadoFilter, fromDate, toDate, sortKey, sortDir, rows]);
+  }, [search, estadoFilter, ciudadFilter, fromDate, toDate, sortKey, sortDir, rows]);
 
   useEffect(() => {
     const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
@@ -101,17 +103,23 @@ export function GuiasTable({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [rows]);
 
+  const ciudadesDisponibles = useMemo(() => {
+    const set = new Set(rows.map((r) => r.ciudad?.trim()).filter((c): c is string => !!c));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [rows]);
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (estadoFilter && canonicalEstado(r.estado) !== estadoFilter) return false;
+      if (ciudadFilter && r.ciudad?.trim() !== ciudadFilter) return false;
       const ref = r.fechaCreacion ?? r.fecha;
       if (fromDate && (!ref || ref.slice(0, 10) < fromDate)) return false;
       if (toDate && (!ref || ref.slice(0, 10) > toDate)) return false;
       if (!term) return true;
       return r.guia.toLowerCase().includes(term) || r.cliente.toLowerCase().includes(term);
     });
-  }, [rows, search, estadoFilter, fromDate, toDate]);
+  }, [rows, search, estadoFilter, ciudadFilter, fromDate, toDate]);
 
   const sorted = useMemo(() => {
     const copy = [...filtered];
@@ -134,7 +142,7 @@ export function GuiasTable({
           return av.localeCompare(bv) * dir;
         }
         default: {
-          const key = sortKey as "guia" | "estado" | "cliente" | "conductor";
+          const key = sortKey as "guia" | "estado" | "cliente" | "ciudad" | "conductor";
           return (a[key] ?? "").localeCompare(b[key] ?? "") * dir;
         }
       }
@@ -172,6 +180,7 @@ export function GuiasTable({
         Estado: canonicalEstado(r.estado),
         Novedad: r.novedad,
         Cliente: r.cliente,
+        Ciudad: r.ciudad,
         "Conductor / Recurso": r.conductor,
         ...(showProyecto ? { Proyecto: r.proyecto ?? "" } : {}),
         "Fecha creación": formatDateTime(r.fechaCreacion ?? r.fecha),
@@ -229,6 +238,18 @@ export function GuiasTable({
               </option>
             ))}
           </select>
+          <select
+            value={ciudadFilter}
+            onChange={(e) => setCiudadFilter(e.target.value)}
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
+          >
+            <option value="">Todas las ciudades</option>
+            {ciudadesDisponibles.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
           <div className="flex items-center gap-1">
             <label className="text-xs text-[var(--muted)]">Desde</label>
             <input
@@ -283,6 +304,9 @@ export function GuiasTable({
                   <th className="sortable-th" onClick={() => toggleSort("cliente")}>
                     Cliente{sortIndicator("cliente")}
                   </th>
+                  <th className="sortable-th" onClick={() => toggleSort("ciudad")}>
+                    Ciudad{sortIndicator("ciudad")}
+                  </th>
                   <th className="sortable-th" onClick={() => toggleSort("conductor")}>
                     Conductor / recurso{sortIndicator("conductor")}
                   </th>
@@ -311,6 +335,7 @@ export function GuiasTable({
                       <td>{canonicalEstado(r.estado)}</td>
                       <td>{r.novedad}</td>
                       <td>{r.cliente || "—"}</td>
+                      <td>{r.ciudad || "—"}</td>
                       <td>{r.conductor || "—"}</td>
                       {showProyecto && <td>{r.proyecto ?? "—"}</td>}
                       <td>{formatDateTime(r.fechaCreacion ?? r.fecha)}</td>

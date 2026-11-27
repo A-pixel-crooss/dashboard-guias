@@ -64,6 +64,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "CIUDAD", // columna unificada (BD) según hoja "analisis"
       conductor: "Mensajero",
       fecha: "Fecha",
+      fechaAsignacion: "Fecha salida Ruta", // esta hoja no tiene columna "asignado"
     },
     completedValues: ["entregado"],
     subProjectFilter: { column: "PROYECTOS", values: ["L'ORÉAL"] },
@@ -80,6 +81,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "CIUDAD",
       conductor: "Mensajero",
       fecha: "Fecha",
+      fechaAsignacion: "Fecha salida Ruta", // esta hoja no tiene columna "asignado"
     },
     completedValues: ["entregado"],
     subProjectFilter: { column: "PROYECTOS", values: ["SERVIENVIOS"] },
