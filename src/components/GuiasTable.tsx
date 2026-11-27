@@ -8,7 +8,9 @@ import { downloadXlsx } from "@/lib/exportXlsx";
 import { canonicalEstado } from "@/lib/estadoNormalize";
 import { CommentsModal } from "./CommentsModal";
 
-type Row = (GuiaRecord & { proyecto?: string; proyectoId?: string }) | AgingGuia;
+type Row =
+  | (GuiaRecord & { proyecto?: string; proyectoId?: string; legalizado?: boolean })
+  | (AgingGuia & { legalizado?: boolean });
 
 interface CommentItem {
   text: string;
@@ -38,7 +40,8 @@ type SortKey =
   | "recurso"
   | "fechaCreacion"
   | "fechaAsignacion"
-  | "diasAbierta";
+  | "diasAbierta"
+  | "legalizado";
 
 const PAGE_STEP = 100;
 const MAX_HEIGHT = 440;
@@ -64,6 +67,7 @@ export function GuiasTable({
   const [search, setSearch] = useState("");
   const [estadoFilter, setEstadoFilter] = useState("");
   const [ciudadFilter, setCiudadFilter] = useState("");
+  const [legalizadoFilter, setLegalizadoFilter] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("fechaCreacion");
@@ -74,7 +78,7 @@ export function GuiasTable({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia la ventana visible al cambiar filtros/orden
     setVisibleCount(PAGE_STEP);
-  }, [search, estadoFilter, ciudadFilter, fromDate, toDate, sortKey, sortDir, rows]);
+  }, [search, estadoFilter, ciudadFilter, legalizadoFilter, fromDate, toDate, sortKey, sortDir, rows]);
 
   useEffect(() => {
     const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
@@ -109,18 +113,22 @@ export function GuiasTable({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [rows]);
 
+  const hasLegalizadoData = useMemo(() => rows.some((r) => typeof r.legalizado === "boolean"), [rows]);
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (estadoFilter && canonicalEstado(r.estado) !== estadoFilter) return false;
       if (ciudadFilter && r.ciudad?.trim() !== ciudadFilter) return false;
+      if (legalizadoFilter === "si" && !r.legalizado) return false;
+      if (legalizadoFilter === "no" && r.legalizado) return false;
       const ref = r.fechaCreacion ?? r.fecha;
       if (fromDate && (!ref || ref.slice(0, 10) < fromDate)) return false;
       if (toDate && (!ref || ref.slice(0, 10) > toDate)) return false;
       if (!term) return true;
       return r.guia.toLowerCase().includes(term) || r.cliente.toLowerCase().includes(term);
     });
-  }, [rows, search, estadoFilter, ciudadFilter, fromDate, toDate]);
+  }, [rows, search, estadoFilter, ciudadFilter, legalizadoFilter, fromDate, toDate]);
 
   const sorted = useMemo(() => {
     const copy = [...filtered];
@@ -141,6 +149,11 @@ export function GuiasTable({
           const av = a.fechaAsignacion ?? "";
           const bv = b.fechaAsignacion ?? "";
           return av.localeCompare(bv) * dir;
+        }
+        case "legalizado": {
+          const av = a.legalizado ? 1 : 0;
+          const bv = b.legalizado ? 1 : 0;
+          return (av - bv) * dir;
         }
         default: {
           const key = sortKey as "guia" | "estado" | "cliente" | "ciudad" | "conductor" | "recurso";
@@ -188,6 +201,7 @@ export function GuiasTable({
         "Fecha creación": formatDateTime(r.fechaCreacion ?? r.fecha),
         "Fecha asignación": formatDateTime(r.fechaAsignacion),
         "Días abierta": diasAbiertaFor(r) ?? "",
+        ...(hasLegalizadoData ? { Legalizado: r.legalizado ? "Sí" : "No" } : {}),
         Comentarios: comments.map((c) => `${c.text} (${c.userName}, ${formatDateTime(c.createdAt)})`).join(" | "),
       };
     });
@@ -270,6 +284,17 @@ export function GuiasTable({
               className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
             />
           </div>
+          {hasLegalizadoData && (
+            <select
+              value={legalizadoFilter}
+              onChange={(e) => setLegalizadoFilter(e.target.value)}
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
+            >
+              <option value="">Legalizado: todas</option>
+              <option value="si">Solo legalizadas</option>
+              <option value="no">Solo sin legalizar</option>
+            </select>
+          )}
           {(fromDate || toDate) && (
             <button
               onClick={() => {
@@ -325,6 +350,11 @@ export function GuiasTable({
                   <th className="sortable-th" onClick={() => toggleSort("diasAbierta")}>
                     Días abierta{sortIndicator("diasAbierta")}
                   </th>
+                  {hasLegalizadoData && (
+                    <th className="sortable-th" onClick={() => toggleSort("legalizado")}>
+                      Legalizado{sortIndicator("legalizado")}
+                    </th>
+                  )}
                   <th className="col-sticky-end">Comentarios</th>
                 </tr>
               </thead>
@@ -334,8 +364,14 @@ export function GuiasTable({
                   const key = commentsKeyFor(r);
                   const count = key ? (commentsByGuia[key]?.length ?? 0) : 0;
                   const dias = diasAbiertaFor(r);
+                  const rowTint =
+                    hasLegalizadoData && typeof r.legalizado === "boolean"
+                      ? r.legalizado
+                        ? "bg-[var(--good-bg)]"
+                        : "bg-[var(--bad-bg)]"
+                      : "";
                   return (
-                    <tr key={`${r.guia}-${idx}`}>
+                    <tr key={`${r.guia}-${idx}`} className={rowTint}>
                       <td className="font-mono text-xs">{r.guia}</td>
                       <td>{canonicalEstado(r.estado)}</td>
                       <td>{r.novedad}</td>
@@ -349,6 +385,13 @@ export function GuiasTable({
                       <td className={dias != null && dias > 2 ? "font-semibold text-[var(--bad)]" : ""}>
                         {dias ?? "—"}
                       </td>
+                      {hasLegalizadoData && (
+                        <td>
+                          <span className={`pill ${r.legalizado ? "pill-good" : "pill-bad"}`}>
+                            {r.legalizado ? "Legalizado" : "Sin legalizar"}
+                          </span>
+                        </td>
+                      )}
                       <td className="col-sticky-end">
                         {effectiveProjectId && (
                           <button

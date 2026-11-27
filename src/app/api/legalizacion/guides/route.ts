@@ -6,15 +6,17 @@ import { userGuard } from "@/lib/currentUser";
 import { fetchLegalizacionData } from "@/lib/legalizacion";
 
 const MAX_RECORDS = 3000;
+const VALID_FILTERS = ["finalizadasSinLegalizar", "sinLegalizar", "todas"] as const;
+type Filter = (typeof VALID_FILTERS)[number];
 
-/** Lista de guías para un drill-down puntual (finalizadas sin legalizar / todas sin legalizar). */
+/** Lista de guías para un drill-down puntual, cada una marcada con "legalizado". */
 export async function GET(req: NextRequest) {
   const denied = await userGuard();
   if (denied) return denied;
 
-  const filter = req.nextUrl.searchParams.get("filter");
+  const filter = req.nextUrl.searchParams.get("filter") as Filter | null;
   const projectId = req.nextUrl.searchParams.get("projectId");
-  if (filter !== "finalizadasSinLegalizar" && filter !== "sinLegalizar") {
+  if (!filter || !VALID_FILTERS.includes(filter)) {
     return NextResponse.json({ error: "filter inválido" }, { status: 400 });
   }
 
@@ -24,7 +26,7 @@ export async function GET(req: NextRequest) {
     allProjects.map((p) => ({ key: p.id, displayName: p.name }))
   );
 
-  const records: (GuiaRecord & { proyecto: string; proyectoId: string })[] = [];
+  const records: (GuiaRecord & { proyecto: string; proyectoId: string; legalizado: boolean })[] = [];
   let total = 0;
   for (const p of projects) {
     const legalizadas = guiasLegalizadasPorProyecto.get(p.id) ?? new Set<string>();
@@ -32,10 +34,11 @@ export async function GET(req: NextRequest) {
     if (legalizadas.size === 0) continue;
     const projectRecords = (await readJson<GuiaRecord[]>(PATHS.projectData(p.id))) ?? [];
     for (const r of projectRecords) {
-      if (legalizadas.has(r.guia)) continue;
-      if (filter === "finalizadasSinLegalizar" && !r.completado) continue;
+      const legalizado = legalizadas.has(r.guia);
+      if (filter === "sinLegalizar" && legalizado) continue;
+      if (filter === "finalizadasSinLegalizar" && (legalizado || !r.completado)) continue;
       total++;
-      if (records.length < MAX_RECORDS) records.push({ ...r, proyecto: p.name, proyectoId: p.id });
+      if (records.length < MAX_RECORDS) records.push({ ...r, proyecto: p.name, proyectoId: p.id, legalizado });
     }
   }
 

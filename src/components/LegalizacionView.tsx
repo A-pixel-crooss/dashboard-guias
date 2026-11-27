@@ -5,8 +5,8 @@ import type { GuiaRecord } from "@/lib/types";
 import { formatNumber } from "@/lib/format";
 import { DrilldownModal } from "./DrilldownModal";
 
-type TaggedGuia = GuiaRecord & { proyecto: string; proyectoId: string };
-type DrilldownFilter = "finalizadasSinLegalizar" | "sinLegalizar";
+type TaggedGuia = GuiaRecord & { proyecto: string; proyectoId: string; legalizado: boolean };
+type DrilldownFilter = "finalizadasSinLegalizar" | "sinLegalizar" | "todas";
 
 interface ProjectLegalizacion {
   id: string;
@@ -26,6 +26,7 @@ interface LegalizacionSummary {
 const DRILLDOWN_TITLES: Record<DrilldownFilter, string> = {
   finalizadasSinLegalizar: "Guías finalizadas sin legalizar",
   sinLegalizar: "Guías pendientes por legalizar (todos los estados)",
+  todas: "Todas las guías — legalizadas y sin legalizar",
 };
 
 export function LegalizacionView() {
@@ -158,8 +159,8 @@ export function LegalizacionView() {
               <tr
                 key={p.id}
                 className="cursor-pointer"
-                onClick={() => openDrilldown("finalizadasSinLegalizar", p.id, p.name)}
-                title="Clic para ver las guías finalizadas sin legalizar de este proyecto"
+                onClick={() => openDrilldown("todas", p.id, p.name)}
+                title="Clic para ver todas las guías de este proyecto, marcadas como legalizadas o no"
               >
                 <td className="font-semibold text-[var(--ink)]">{p.name}</td>
                 <td>{formatNumber(p.totalGuias)}</td>
