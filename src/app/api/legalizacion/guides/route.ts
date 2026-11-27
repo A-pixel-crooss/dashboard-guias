@@ -26,10 +26,15 @@ export async function GET(req: NextRequest) {
     allProjects.map((p) => ({ key: p.id, displayName: p.name }))
   );
 
-  const records: (GuiaRecord & { proyecto: string; proyectoId: string; legalizado: boolean })[] = [];
+  const records: (GuiaRecord & {
+    proyecto: string;
+    proyectoId: string;
+    legalizado: boolean;
+    fechaLegalizacion: string | null;
+  })[] = [];
   let total = 0;
   for (const p of projects) {
-    const legalizadas = guiasLegalizadasPorProyecto.get(p.id) ?? new Set<string>();
+    const legalizadas = guiasLegalizadasPorProyecto.get(p.id) ?? new Map<string, string | null>();
     // Sin hoja de legalización asociada no hay nada que validar para este proyecto.
     if (legalizadas.size === 0) continue;
     const projectRecords = (await readJson<GuiaRecord[]>(PATHS.projectData(p.id))) ?? [];
@@ -38,7 +43,15 @@ export async function GET(req: NextRequest) {
       if (filter === "sinLegalizar" && legalizado) continue;
       if (filter === "finalizadasSinLegalizar" && (legalizado || !r.completado)) continue;
       total++;
-      if (records.length < MAX_RECORDS) records.push({ ...r, proyecto: p.name, proyectoId: p.id, legalizado });
+      if (records.length < MAX_RECORDS) {
+        records.push({
+          ...r,
+          proyecto: p.name,
+          proyectoId: p.id,
+          legalizado,
+          fechaLegalizacion: legalizadas.get(r.guia) ?? null,
+        });
+      }
     }
   }
 

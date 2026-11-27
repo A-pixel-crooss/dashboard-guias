@@ -5,7 +5,12 @@ import type { GuiaRecord } from "@/lib/types";
 import { formatNumber } from "@/lib/format";
 import { DrilldownModal } from "./DrilldownModal";
 
-type TaggedGuia = GuiaRecord & { proyecto: string; proyectoId: string; legalizado: boolean };
+type TaggedGuia = GuiaRecord & {
+  proyecto: string;
+  proyectoId: string;
+  legalizado: boolean;
+  fechaLegalizacion: string | null;
+};
 type DrilldownFilter = "finalizadasSinLegalizar" | "sinLegalizar" | "todas";
 
 interface ProjectLegalizacion {

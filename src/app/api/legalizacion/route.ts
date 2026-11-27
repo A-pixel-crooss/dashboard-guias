@@ -18,7 +18,7 @@ export async function GET() {
   const porProyecto = await Promise.all(
     projects.map(async (p) => {
       const records = (await readJson<GuiaRecord[]>(PATHS.projectData(p.id))) ?? [];
-      const legalizadas = guiasLegalizadasPorProyecto.get(p.id) ?? new Set<string>();
+      const legalizadas = guiasLegalizadasPorProyecto.get(p.id) ?? new Map<string, string | null>();
       const cubierto = legalizadas.size > 0;
       let totalLegalizadas = 0;
       let totalFinalizadasSinLegalizar = 0;

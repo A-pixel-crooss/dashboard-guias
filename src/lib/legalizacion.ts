@@ -27,6 +27,9 @@ const SHEET2_CITY_GIDS = [
   "885898231", // ARMENIA
 ];
 
+/** Cuánto se reutiliza una lectura de las hojas antes de volver a consultarlas en vivo. */
+const CACHE_TTL_MS = 3 * 60 * 1000;
+
 async function fetchCsv(spreadsheetId: string, gid: string): Promise<string> {
   const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv&gid=${gid}`;
   const res = await fetch(url, { cache: "no-store" });
@@ -46,10 +49,23 @@ function normalizeKey(v: unknown): string {
   return normalizeCell(v).replace(/[^a-z0-9]/g, "");
 }
 
+/** Las fechas en estas hojas vienen como D/M/AAAA (convención local). */
+function parseDMYDate(value: string): string | null {
+  const m = value.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return null;
+  const day = parseInt(m[1], 10);
+  const month = parseInt(m[2], 10) - 1;
+  const year = parseInt(m[3], 10);
+  const date = new Date(Date.UTC(year, month, day));
+  if (isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
+
 interface ParsedTab {
   headerRowIndex: number;
   guiaCol: number;
   proyectoCol: number | null;
+  memoCol: number | null;
   rows: string[][];
 }
 
@@ -62,47 +78,55 @@ function parseTab(csvText: string): ParsedTab | null {
     const guiaCol = row.findIndex((c) => normalizeCell(c).includes("guia"));
     if (guiaCol === -1) continue;
     const proyectoCol = row.findIndex((c) => normalizeCell(c) === "proyecto");
-    return { headerRowIndex: i, guiaCol, proyectoCol: proyectoCol === -1 ? null : proyectoCol, rows };
+    // La fecha de legalización es la columna cuyo título contiene "memo" (ej. "Fecha memo", "Fecha de memo").
+    const memoCol = row.findIndex((c) => normalizeCell(c).includes("memo"));
+    return {
+      headerRowIndex: i,
+      guiaCol,
+      proyectoCol: proyectoCol === -1 ? null : proyectoCol,
+      memoCol: memoCol === -1 ? null : memoCol,
+      rows,
+    };
   }
   return null;
 }
 
-function extractGuias(tab: ParsedTab): string[] {
-  const out: string[] = [];
+interface RawEntry {
+  projectKey: string;
+  guia: string;
+  fecha: string | null;
+}
+
+function extractEntries(tab: ParsedTab, projectKeyFor: (row: string[]) => string | null): RawEntry[] {
+  const out: RawEntry[] = [];
   for (let i = tab.headerRowIndex + 1; i < tab.rows.length; i++) {
-    const v = tab.rows[i]?.[tab.guiaCol]?.trim();
-    if (v) out.push(v);
+    const row = tab.rows[i];
+    if (!row) continue;
+    const guia = row[tab.guiaCol]?.trim();
+    if (!guia) continue;
+    const projectKey = projectKeyFor(row);
+    if (!projectKey) continue;
+    const fechaRaw = tab.memoCol != null ? row[tab.memoCol]?.trim() : "";
+    out.push({ projectKey, guia, fecha: fechaRaw ? parseDMYDate(fechaRaw) : null });
   }
   return out;
 }
 
-function extractGuiaProyectoPairs(tab: ParsedTab): { guia: string; proyecto: string }[] {
-  if (tab.proyectoCol == null) return [];
-  const out: { guia: string; proyecto: string }[] = [];
-  for (let i = tab.headerRowIndex + 1; i < tab.rows.length; i++) {
-    const guia = tab.rows[i]?.[tab.guiaCol]?.trim();
-    const proyecto = tab.rows[i]?.[tab.proyectoCol as number]?.trim();
-    if (guia && proyecto) out.push({ guia, proyecto });
-  }
-  return out;
-}
-
-export interface LegalizacionData {
-  /** projectKey -> conjunto de guías que aparecen en alguna de las dos hojas. */
-  guiasLegalizadasPorProyecto: Map<string, Set<string>>;
+interface RawCache {
+  entriesBySourceProjectKey: RawEntry[]; // hoja 1: projectKey ya resuelto
+  entriesByProyectoValue: { guia: string; proyecto: string; fecha: string | null }[]; // hoja 2: falta resolver proyecto -> projectKey
   errores: string[];
+  expiresAt: number;
 }
 
-export async function fetchLegalizacionData(
-  projects: { key: string; displayName: string }[]
-): Promise<LegalizacionData> {
-  const guiasLegalizadasPorProyecto = new Map<string, Set<string>>();
-  const errores: string[] = [];
+let rawCache: RawCache | null = null;
 
-  function addGuia(projectKey: string, guia: string) {
-    if (!guiasLegalizadasPorProyecto.has(projectKey)) guiasLegalizadasPorProyecto.set(projectKey, new Set());
-    guiasLegalizadasPorProyecto.get(projectKey)!.add(guia);
-  }
+async function getRawLegalizacionData(): Promise<RawCache> {
+  if (rawCache && rawCache.expiresAt > Date.now()) return rawCache;
+
+  const entriesBySourceProjectKey: RawEntry[] = [];
+  const entriesByProyectoValue: { guia: string; proyecto: string; fecha: string | null }[] = [];
+  const errores: string[] = [];
 
   await Promise.all([
     ...SHEET1_TABS.map(async ({ projectKey, gid }) => {
@@ -110,7 +134,7 @@ export async function fetchLegalizacionData(
         const csv = await fetchCsv(SHEET1_ID, gid);
         const tab = parseTab(csv);
         if (!tab) return;
-        for (const guia of extractGuias(tab)) addGuia(projectKey, guia);
+        entriesBySourceProjectKey.push(...extractEntries(tab, () => projectKey));
       } catch (e) {
         errores.push(`Hoja de legalización (${projectKey}): ${e instanceof Error ? e.message : "error"}`);
       }
@@ -119,19 +143,56 @@ export async function fetchLegalizacionData(
       try {
         const csv = await fetchCsv(SHEET2_ID, gid);
         const tab = parseTab(csv);
-        if (!tab) return;
-        for (const { guia, proyecto } of extractGuiaProyectoPairs(tab)) {
-          const normalizedProyecto = normalizeKey(proyecto);
-          const project = projects.find(
-            (p) => normalizeKey(p.displayName) === normalizedProyecto || normalizeKey(p.key) === normalizedProyecto
-          );
-          if (project) addGuia(project.key, guia);
+        if (!tab || tab.proyectoCol == null) return;
+        for (let i = tab.headerRowIndex + 1; i < tab.rows.length; i++) {
+          const row = tab.rows[i];
+          if (!row) continue;
+          const guia = row[tab.guiaCol]?.trim();
+          const proyecto = row[tab.proyectoCol].trim();
+          if (!guia || !proyecto) continue;
+          const fechaRaw = tab.memoCol != null ? row[tab.memoCol]?.trim() : "";
+          entriesByProyectoValue.push({ guia, proyecto, fecha: fechaRaw ? parseDMYDate(fechaRaw) : null });
         }
       } catch (e) {
         errores.push(`Hoja de legalización por ciudad (gid ${gid}): ${e instanceof Error ? e.message : "error"}`);
       }
     }),
   ]);
+
+  rawCache = { entriesBySourceProjectKey, entriesByProyectoValue, errores, expiresAt: Date.now() + CACHE_TTL_MS };
+  return rawCache;
+}
+
+export interface LegalizacionData {
+  /** projectKey -> (guía -> fecha de legalización ISO, o null si no se encontró columna "memo"). */
+  guiasLegalizadasPorProyecto: Map<string, Map<string, string | null>>;
+  errores: string[];
+}
+
+export async function fetchLegalizacionData(
+  projects: { key: string; displayName: string }[]
+): Promise<LegalizacionData> {
+  const { entriesBySourceProjectKey, entriesByProyectoValue, errores } = await getRawLegalizacionData();
+  const guiasLegalizadasPorProyecto = new Map<string, Map<string, string | null>>();
+
+  function add(projectKey: string, guia: string, fecha: string | null) {
+    if (!guiasLegalizadasPorProyecto.has(projectKey)) guiasLegalizadasPorProyecto.set(projectKey, new Map());
+    const inner = guiasLegalizadasPorProyecto.get(projectKey)!;
+    const existing = inner.get(guia);
+    // Si ya hay una fecha conocida, no la reemplaces por un null de otra fuente.
+    if (existing === undefined || (existing === null && fecha !== null)) {
+      inner.set(guia, fecha);
+    }
+  }
+
+  for (const e of entriesBySourceProjectKey) add(e.projectKey, e.guia, e.fecha);
+  for (const e of entriesByProyectoValue) {
+    const normalizedProyecto = normalizeKey(e.proyecto);
+    const project = projects.find(
+      (p) => normalizeKey(p.displayName) === normalizedProyecto || normalizeKey(p.key) === normalizedProyecto
+    );
+    if (project) add(project.key, e.guia, e.fecha);
+  }
 
   return { guiasLegalizadasPorProyecto, errores };
 }

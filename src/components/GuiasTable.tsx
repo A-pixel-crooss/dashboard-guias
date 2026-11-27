@@ -9,8 +9,13 @@ import { canonicalEstado } from "@/lib/estadoNormalize";
 import { CommentsModal } from "./CommentsModal";
 
 type Row =
-  | (GuiaRecord & { proyecto?: string; proyectoId?: string; legalizado?: boolean })
-  | (AgingGuia & { legalizado?: boolean });
+  | (GuiaRecord & {
+      proyecto?: string;
+      proyectoId?: string;
+      legalizado?: boolean;
+      fechaLegalizacion?: string | null;
+    })
+  | (AgingGuia & { legalizado?: boolean; fechaLegalizacion?: string | null });
 
 interface CommentItem {
   text: string;
@@ -74,6 +79,8 @@ export function GuiasTable({
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
   const [commentsByGuia, setCommentsByGuia] = useState<Record<string, CommentItem[]>>({});
+  const [legalizacionByKey, setLegalizacionByKey] = useState<Record<string, string | null>>({});
+  const [coveredProjectIds, setCoveredProjectIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia la ventana visible al cambiar filtros/orden
@@ -103,6 +110,35 @@ export function GuiasTable({
     };
   }, [rows, projectId]);
 
+  useEffect(() => {
+    // Si las filas ya traen "legalizado" (ej. la propia pestaña de Legalización), no hace
+    // falta volver a consultarlo aparte.
+    if (rows.length > 0 && rows.every((r) => typeof r.legalizado === "boolean")) return;
+    const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
+    if (ids.length === 0) return;
+    let cancelled = false;
+    Promise.all(
+      ids.map((id) =>
+        fetch(`/api/legalizacion/tags?projectId=${id}`)
+          .then((r) => (r.ok ? r.json() : { cubierto: false, tags: {} }))
+          .then((d) => ({ id, cubierto: !!d.cubierto, tags: (d.tags ?? {}) as Record<string, string | null> }))
+      )
+    ).then((results) => {
+      if (cancelled) return;
+      const map: Record<string, string | null> = {};
+      const covered = new Set<string>();
+      for (const { id, cubierto, tags } of results) {
+        if (cubierto) covered.add(id);
+        for (const [guia, fecha] of Object.entries(tags)) map[`${id}:${guia}`] = fecha;
+      }
+      setLegalizacionByKey(map);
+      setCoveredProjectIds(covered);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rows, projectId]);
+
   const estadosDisponibles = useMemo(() => {
     const set = new Set(rows.map((r) => canonicalEstado(r.estado)).filter(Boolean));
     return Array.from(set).sort((a, b) => a.localeCompare(b));
@@ -113,22 +149,26 @@ export function GuiasTable({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [rows]);
 
-  const hasLegalizadoData = useMemo(() => rows.some((r) => typeof r.legalizado === "boolean"), [rows]);
+  const hasLegalizadoData = useMemo(
+    () => rows.some((r) => typeof r.legalizado === "boolean") || coveredProjectIds.size > 0,
+    [rows, coveredProjectIds]
+  );
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (estadoFilter && canonicalEstado(r.estado) !== estadoFilter) return false;
       if (ciudadFilter && r.ciudad?.trim() !== ciudadFilter) return false;
-      if (legalizadoFilter === "si" && !r.legalizado) return false;
-      if (legalizadoFilter === "no" && r.legalizado) return false;
+      if (legalizadoFilter === "si" && !legalizadoFor(r)) return false;
+      if (legalizadoFilter === "no" && legalizadoFor(r) !== false) return false;
       const ref = r.fechaCreacion ?? r.fecha;
       if (fromDate && (!ref || ref.slice(0, 10) < fromDate)) return false;
       if (toDate && (!ref || ref.slice(0, 10) > toDate)) return false;
       if (!term) return true;
       return r.guia.toLowerCase().includes(term) || r.cliente.toLowerCase().includes(term);
     });
-  }, [rows, search, estadoFilter, ciudadFilter, legalizadoFilter, fromDate, toDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- legalizadoFor cierra sobre legalizacionByKey/coveredProjectIds, ya listados
+  }, [rows, search, estadoFilter, ciudadFilter, legalizadoFilter, fromDate, toDate, legalizacionByKey, coveredProjectIds]);
 
   const sorted = useMemo(() => {
     const copy = [...filtered];
@@ -151,8 +191,8 @@ export function GuiasTable({
           return av.localeCompare(bv) * dir;
         }
         case "legalizado": {
-          const av = a.legalizado ? 1 : 0;
-          const bv = b.legalizado ? 1 : 0;
+          const av = legalizadoFor(a) ? 1 : 0;
+          const bv = legalizadoFor(b) ? 1 : 0;
           return (av - bv) * dir;
         }
         default: {
@@ -162,6 +202,7 @@ export function GuiasTable({
       }
     });
     return copy;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- legalizadoFor cierra sobre estado ya reflejado en "filtered"
   }, [filtered, sortKey, sortDir]);
 
   const visible = sorted.slice(0, visibleCount);
@@ -185,6 +226,22 @@ export function GuiasTable({
     return pid ? `${pid}:${r.guia}` : undefined;
   }
 
+  /** undefined = no hay fuente de legalización para el proyecto de esta fila (no aplica). */
+  function legalizadoFor(r: Row): boolean | undefined {
+    if (typeof r.legalizado === "boolean") return r.legalizado;
+    const pid = r.proyectoId ?? projectId;
+    if (!pid || !coveredProjectIds.has(pid)) return undefined;
+    return `${pid}:${r.guia}` in legalizacionByKey;
+  }
+
+  function fechaLegalizacionFor(r: Row): string | null | undefined {
+    if (typeof r.legalizado === "boolean") return r.fechaLegalizacion ?? null;
+    const pid = r.proyectoId ?? projectId;
+    if (!pid || !coveredProjectIds.has(pid)) return undefined;
+    const key = `${pid}:${r.guia}`;
+    return key in legalizacionByKey ? legalizacionByKey[key] : undefined;
+  }
+
   function buildExportRows() {
     return sorted.map((r) => {
       const key = commentsKeyFor(r);
@@ -201,7 +258,13 @@ export function GuiasTable({
         "Fecha creación": formatDateTime(r.fechaCreacion ?? r.fecha),
         "Fecha asignación": formatDateTime(r.fechaAsignacion),
         "Días abierta": diasAbiertaFor(r) ?? "",
-        ...(hasLegalizadoData ? { Legalizado: r.legalizado ? "Sí" : "No" } : {}),
+        ...(hasLegalizadoData
+          ? {
+              Legalizado:
+                legalizadoFor(r) === undefined ? "N/A" : legalizadoFor(r) ? "Sí" : "No",
+              "Fecha legalización": formatDateTime(fechaLegalizacionFor(r) ?? null),
+            }
+          : {}),
         Comentarios: comments.map((c) => `${c.text} (${c.userName}, ${formatDateTime(c.createdAt)})`).join(" | "),
       };
     });
@@ -351,9 +414,12 @@ export function GuiasTable({
                     Días abierta{sortIndicator("diasAbierta")}
                   </th>
                   {hasLegalizadoData && (
-                    <th className="sortable-th" onClick={() => toggleSort("legalizado")}>
-                      Legalizado{sortIndicator("legalizado")}
-                    </th>
+                    <>
+                      <th className="sortable-th" onClick={() => toggleSort("legalizado")}>
+                        Legalizado{sortIndicator("legalizado")}
+                      </th>
+                      <th>Fecha legalización</th>
+                    </>
                   )}
                   <th className="col-sticky-end">Comentarios</th>
                 </tr>
@@ -364,12 +430,10 @@ export function GuiasTable({
                   const key = commentsKeyFor(r);
                   const count = key ? (commentsByGuia[key]?.length ?? 0) : 0;
                   const dias = diasAbiertaFor(r);
+                  const legalizado = legalizadoFor(r);
+                  const fechaLeg = fechaLegalizacionFor(r);
                   const rowTint =
-                    hasLegalizadoData && typeof r.legalizado === "boolean"
-                      ? r.legalizado
-                        ? "bg-[var(--good-bg)]"
-                        : "bg-[var(--bad-bg)]"
-                      : "";
+                    legalizado === undefined ? "" : legalizado ? "bg-[var(--good-bg)]" : "bg-[var(--bad-bg)]";
                   return (
                     <tr key={`${r.guia}-${idx}`} className={rowTint}>
                       <td className="font-mono text-xs">{r.guia}</td>
@@ -386,11 +450,18 @@ export function GuiasTable({
                         {dias ?? "—"}
                       </td>
                       {hasLegalizadoData && (
-                        <td>
-                          <span className={`pill ${r.legalizado ? "pill-good" : "pill-bad"}`}>
-                            {r.legalizado ? "Legalizado" : "Sin legalizar"}
-                          </span>
-                        </td>
+                        <>
+                          <td>
+                            {legalizado === undefined ? (
+                              "—"
+                            ) : (
+                              <span className={`pill ${legalizado ? "pill-good" : "pill-bad"}`}>
+                                {legalizado ? "Legalizado" : "Sin legalizar"}
+                              </span>
+                            )}
+                          </td>
+                          <td>{fechaLeg ? formatDateTime(fechaLeg) : "—"}</td>
+                        </>
                       )}
                       <td className="col-sticky-end">
                         {effectiveProjectId && (
