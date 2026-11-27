@@ -11,6 +11,15 @@ export function formatDateTime(iso: string | null): string {
   });
 }
 
+/** Para fechas que son solo "día" sin hora real (ej. fecha de legalización): se fija a UTC
+ * para que no se corra un día según la zona horaria de quien la ve. */
+export function formatDateOnly(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+}
+
 export function formatDateShort(iso: string): string {
   const d = new Date(iso + "T00:00:00");
   if (isNaN(d.getTime())) return iso;

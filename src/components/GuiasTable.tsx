@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { AgingGuia, GuiaRecord } from "@/lib/types";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatDateOnly } from "@/lib/format";
 import { downloadCsv } from "@/lib/exportCsv";
 import { downloadXlsx } from "@/lib/exportXlsx";
 import { canonicalEstado } from "@/lib/estadoNormalize";
@@ -114,26 +114,27 @@ export function GuiasTable({
     // Si las filas ya traen "legalizado" (ej. la propia pestaña de Legalización), no hace
     // falta volver a consultarlo aparte.
     if (rows.length > 0 && rows.every((r) => typeof r.legalizado === "boolean")) return;
-    const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
-    if (ids.length === 0) return;
+    const items = rows
+      .map((r) => {
+        const pid = r.proyectoId ?? projectId;
+        return pid ? { projectId: pid, guia: r.guia } : null;
+      })
+      .filter((x): x is { projectId: string; guia: string } => !!x);
+    if (items.length === 0) return;
     let cancelled = false;
-    Promise.all(
-      ids.map((id) =>
-        fetch(`/api/legalizacion/tags?projectId=${id}`)
-          .then((r) => (r.ok ? r.json() : { cubierto: false, tags: {} }))
-          .then((d) => ({ id, cubierto: !!d.cubierto, tags: (d.tags ?? {}) as Record<string, string | null> }))
-      )
-    ).then((results) => {
-      if (cancelled) return;
-      const map: Record<string, string | null> = {};
-      const covered = new Set<string>();
-      for (const { id, cubierto, tags } of results) {
-        if (cubierto) covered.add(id);
-        for (const [guia, fecha] of Object.entries(tags)) map[`${id}:${guia}`] = fecha;
-      }
-      setLegalizacionByKey(map);
-      setCoveredProjectIds(covered);
-    });
+    // Una sola consulta por carga de tabla, con solo las guías que de verdad están en pantalla
+    // (no el padrón histórico completo), para no saturar la hoja de Google con muchas tablas a la vez.
+    fetch("/api/legalizacion/match", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items }),
+    })
+      .then((r) => (r.ok ? r.json() : { tags: {}, coveredProjectIds: [] }))
+      .then((d) => {
+        if (cancelled) return;
+        setLegalizacionByKey((d.tags ?? {}) as Record<string, string | null>);
+        setCoveredProjectIds(new Set((d.coveredProjectIds ?? []) as string[]));
+      });
     return () => {
       cancelled = true;
     };
@@ -262,7 +263,7 @@ export function GuiasTable({
           ? {
               Legalizado:
                 legalizadoFor(r) === undefined ? "N/A" : legalizadoFor(r) ? "Sí" : "No",
-              "Fecha legalización": formatDateTime(fechaLegalizacionFor(r) ?? null),
+              "Fecha legalización": formatDateOnly(fechaLegalizacionFor(r) ?? null),
             }
           : {}),
         Comentarios: comments.map((c) => `${c.text} (${c.userName}, ${formatDateTime(c.createdAt)})`).join(" | "),
@@ -460,7 +461,7 @@ export function GuiasTable({
                               </span>
                             )}
                           </td>
-                          <td>{fechaLeg ? formatDateTime(fechaLeg) : "—"}</td>
+                          <td>{fechaLeg ? formatDateOnly(fechaLeg) : "—"}</td>
                         </>
                       )}
                       <td className="col-sticky-end">

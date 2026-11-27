@@ -28,13 +28,20 @@ const SHEET2_CITY_GIDS = [
 ];
 
 /** Cuánto se reutiliza una lectura de las hojas antes de volver a consultarlas en vivo. */
-const CACHE_TTL_MS = 3 * 60 * 1000;
+const CACHE_TTL_MS = 10 * 60 * 1000;
 
 async function fetchCsv(spreadsheetId: string, gid: string): Promise<string> {
   const url = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv&gid=${gid}`;
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.text();
+  const attempts = [0, 500, 1500]; // reintentos cortos solo para 429 (límite de tasa de Google)
+  let lastStatus = 0;
+  for (const delay of attempts) {
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    const res = await fetch(url, { cache: "no-store" });
+    if (res.ok) return res.text();
+    lastStatus = res.status;
+    if (res.status !== 429) break;
+  }
+  throw new Error(`HTTP ${lastStatus}`);
 }
 
 function normalizeCell(v: unknown): string {
@@ -120,10 +127,24 @@ interface RawCache {
 }
 
 let rawCache: RawCache | null = null;
+let inFlight: Promise<RawCache> | null = null;
 
 async function getRawLegalizacionData(): Promise<RawCache> {
   if (rawCache && rawCache.expiresAt > Date.now()) return rawCache;
+  // Single-flight: si ya hay una lectura en curso (misma instancia tibia), que todos
+  // los que llegan mientras tanto esperen esa misma promesa en vez de disparar otra.
+  if (inFlight) return inFlight;
 
+  inFlight = loadRawLegalizacionData();
+  try {
+    rawCache = await inFlight;
+    return rawCache;
+  } finally {
+    inFlight = null;
+  }
+}
+
+async function loadRawLegalizacionData(): Promise<RawCache> {
   const entriesBySourceProjectKey: RawEntry[] = [];
   const entriesByProyectoValue: { guia: string; proyecto: string; fecha: string | null }[] = [];
   const errores: string[] = [];
@@ -159,8 +180,7 @@ async function getRawLegalizacionData(): Promise<RawCache> {
     }),
   ]);
 
-  rawCache = { entriesBySourceProjectKey, entriesByProyectoValue, errores, expiresAt: Date.now() + CACHE_TTL_MS };
-  return rawCache;
+  return { entriesBySourceProjectKey, entriesByProyectoValue, errores, expiresAt: Date.now() + CACHE_TTL_MS };
 }
 
 export interface LegalizacionData {
