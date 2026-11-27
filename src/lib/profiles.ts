@@ -97,7 +97,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       estado: "Estado",
       novedad: "Novedad",
       cliente: "Cliente",
-      ciudad: "Ciudad",
+      ciudad: "CIUDAD UNIFICADA",
       conductor: "Conductor",
       recurso: "Recurso",
       fecha: "Fecha",
