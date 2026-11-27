@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ProjectSummary, UnifiedReport } from "@/lib/types";
 import { ReportBody } from "./ReportBody";
+import { DateFilterBar } from "./DateFilterBar";
+import { ALL_DATE_FILTER, dateFilterToSearchParams, type DateFilterValue } from "@/lib/dateFilter";
 import { formatNumber, formatPercent } from "@/lib/format";
 
 type SortKey = keyof Pick<
@@ -16,6 +18,10 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
   const [error, setError] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>("totalGuias");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATE_FILTER);
+  const [filteredProyectos, setFilteredProyectos] = useState<ProjectSummary[] | null>(null);
+  const [filterLoading, setFilterLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -40,6 +46,34 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
     };
   }, [refreshKey]);
 
+  useEffect(() => {
+    if (dateFilter.mode === "all") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sin filtro, la tabla usa el reporte completo
+      setFilteredProyectos(null);
+      return;
+    }
+    let active = true;
+    setFilterLoading(true);
+    const params = dateFilterToSearchParams(dateFilter);
+    fetch(`/api/report/unified?${params.toString()}`)
+      .then((res) => {
+        if (!res.ok) throw new Error();
+        return res.json();
+      })
+      .then((data) => {
+        if (active) setFilteredProyectos((data.report as UnifiedReport).porProyecto);
+      })
+      .catch(() => {
+        if (active) setFilteredProyectos(null);
+      })
+      .finally(() => {
+        if (active) setFilterLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [dateFilter, refreshKey]);
+
   function toggleSort(key: SortKey) {
     if (sortKey === key) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -55,15 +89,15 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
   }
 
   const sortedProyectos = useMemo(() => {
-    if (!report) return [];
-    const copy = [...report.porProyecto];
+    const base = filteredProyectos ?? report?.porProyecto ?? [];
+    const copy = [...base];
     const dir = sortDir === "asc" ? 1 : -1;
     copy.sort((a, b) => {
       if (sortKey === "name") return a.name.localeCompare(b.name) * dir;
       return (a[sortKey] - b[sortKey]) * dir;
     });
     return copy;
-  }, [report, sortKey, sortDir]);
+  }, [report, filteredProyectos, sortKey, sortDir]);
 
   if (loading && !report) {
     return <p className="py-10 text-center text-sm text-[var(--muted)]">Cargando…</p>;
@@ -77,12 +111,17 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
     <div className="space-y-5">
       <div>
         <h2 className="font-display text-xl font-bold uppercase tracking-wide text-[var(--ink)]">
-          Todos los proyectos
+          General
         </h2>
         <p className="panel-sub">Vista consolidada de los {report.porProyecto.length} proyectos.</p>
       </div>
 
-      <div className="panel overflow-x-auto">
+      <div className="panel space-y-3 overflow-x-auto p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="panel-title">Comparativa por proyecto</h3>
+          {filterLoading && <span className="text-xs text-[var(--muted)]">Actualizando…</span>}
+        </div>
+        <DateFilterBar value={dateFilter} onChange={setDateFilter} />
         <table className="data-table">
           <thead>
             <tr>
@@ -123,7 +162,7 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
         </table>
       </div>
 
-      <ReportBody report={report} showProyecto filePrefix="todos_los_proyectos" />
+      <ReportBody report={report} showProyecto filePrefix="general" />
     </div>
   );
 }

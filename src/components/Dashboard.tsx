@@ -7,8 +7,10 @@ import { ProjectView } from "./ProjectView";
 import { UnifiedView } from "./UnifiedView";
 import { Sidebar, type CurrentUser } from "./Sidebar";
 import { UsersSettings } from "./UsersSettings";
+import { AlertsView } from "./AlertsView";
 
 const SETTINGS_USERS_ID = "settings-users";
+const ALERTS_ID = "alerts";
 
 export function Dashboard() {
   const router = useRouter();
@@ -101,6 +103,8 @@ export function Dashboard() {
       <main className="h-screen flex-1 overflow-y-auto p-6">
         {activeId === SETTINGS_USERS_ID ? (
           <UsersSettings />
+        ) : activeId === ALERTS_ID ? (
+          <AlertsView />
         ) : activeId === "unified" ? (
           <UnifiedView refreshKey={unifiedKey} />
         ) : (

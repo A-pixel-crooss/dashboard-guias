@@ -8,6 +8,9 @@ export interface CommentRecord {
   userName: string;
   text: string;
   createdAt: string;
+  resolved?: boolean;
+  resolvedAt?: string;
+  resolvedBy?: string;
 }
 
 async function listAll(projectId: string): Promise<CommentRecord[]> {
@@ -54,8 +57,30 @@ export async function addComment(
     userName: input.userName,
     text: input.text.trim(),
     createdAt: new Date().toISOString(),
+    resolved: false,
   };
   all.push(comment);
+  await writeJson(PATHS.comments(projectId), all);
+  return comment;
+}
+
+/** Todos los comentarios del proyecto sin agrupar, para la bitácora de novedades. */
+export async function listAllComments(projectId: string): Promise<CommentRecord[]> {
+  return listAll(projectId);
+}
+
+export async function setCommentResolved(
+  projectId: string,
+  commentId: string,
+  resolved: boolean,
+  resolvedBy: string
+): Promise<CommentRecord> {
+  const all = await listAll(projectId);
+  const comment = all.find((c) => c.id === commentId);
+  if (!comment) throw new Error("Comentario no encontrado");
+  comment.resolved = resolved;
+  comment.resolvedAt = resolved ? new Date().toISOString() : undefined;
+  comment.resolvedBy = resolved ? resolvedBy : undefined;
   await writeJson(PATHS.comments(projectId), all);
   return comment;
 }

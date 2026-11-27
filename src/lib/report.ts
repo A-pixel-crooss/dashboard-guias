@@ -21,7 +21,7 @@ const NOVEDAD_EXCLUIDA_DE_GRAFICA = new Set(
 );
 
 /** Columna de referencia para antigüedad y pico por día: "Fecha", con respaldo en "Fecha de creación". */
-function referenceDate(r: Pick<GuiaRecord, "fecha" | "fechaCreacion">): string | null {
+export function referenceDate(r: Pick<GuiaRecord, "fecha" | "fechaCreacion">): string | null {
   return r.fecha ?? r.fechaCreacion;
 }
 

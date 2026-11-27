@@ -108,14 +108,26 @@ export function Sidebar({
       <nav className="flex-1 overflow-y-auto p-2">
         <button
           onClick={() => onSelect("unified")}
-          title="Todos los proyectos"
+          title="General"
           className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm font-medium ${
             activeId === "unified"
               ? "bg-[var(--accent)] text-white"
               : "bg-[var(--sidebar-hover)] text-[var(--sidebar-ink)] hover:brightness-125"
           }`}
         >
-          {collapsed ? "★" : "Todos los proyectos"}
+          {collapsed ? "★" : "General"}
+        </button>
+
+        <button
+          onClick={() => onSelect("alerts")}
+          title="Alertas y gestión"
+          className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm font-medium ${
+            activeId === "alerts"
+              ? "bg-[var(--accent)] text-white"
+              : "bg-[var(--sidebar-hover)] text-[var(--sidebar-ink)] hover:brightness-125"
+          }`}
+        >
+          {collapsed ? "⚠" : "Alertas y gestión"}
         </button>
 
         {!collapsed && (
