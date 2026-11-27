@@ -35,6 +35,7 @@ type SortKey =
   | "cliente"
   | "ciudad"
   | "conductor"
+  | "recurso"
   | "fechaCreacion"
   | "fechaAsignacion"
   | "diasAbierta";
@@ -142,7 +143,7 @@ export function GuiasTable({
           return av.localeCompare(bv) * dir;
         }
         default: {
-          const key = sortKey as "guia" | "estado" | "cliente" | "ciudad" | "conductor";
+          const key = sortKey as "guia" | "estado" | "cliente" | "ciudad" | "conductor" | "recurso";
           return (a[key] ?? "").localeCompare(b[key] ?? "") * dir;
         }
       }
@@ -181,7 +182,8 @@ export function GuiasTable({
         Novedad: r.novedad,
         Cliente: r.cliente,
         Ciudad: r.ciudad,
-        "Conductor / Recurso": r.conductor,
+        Conductor: r.conductor,
+        Recurso: r.recurso,
         ...(showProyecto ? { Proyecto: r.proyecto ?? "" } : {}),
         "Fecha creación": formatDateTime(r.fechaCreacion ?? r.fecha),
         "Fecha asignación": formatDateTime(r.fechaAsignacion),
@@ -308,7 +310,10 @@ export function GuiasTable({
                     Ciudad{sortIndicator("ciudad")}
                   </th>
                   <th className="sortable-th" onClick={() => toggleSort("conductor")}>
-                    Conductor / recurso{sortIndicator("conductor")}
+                    Conductor{sortIndicator("conductor")}
+                  </th>
+                  <th className="sortable-th" onClick={() => toggleSort("recurso")}>
+                    Recurso{sortIndicator("recurso")}
                   </th>
                   {showProyecto && <th>Proyecto</th>}
                   <th className="sortable-th" onClick={() => toggleSort("fechaCreacion")}>
@@ -337,6 +342,7 @@ export function GuiasTable({
                       <td>{r.cliente || "—"}</td>
                       <td>{r.ciudad || "—"}</td>
                       <td>{r.conductor || "—"}</td>
+                      <td>{r.recurso || "—"}</td>
                       {showProyecto && <td>{r.proyecto ?? "—"}</td>}
                       <td>{formatDateTime(r.fechaCreacion ?? r.fecha)}</td>
                       <td>{formatDateTime(r.fechaAsignacion)}</td>

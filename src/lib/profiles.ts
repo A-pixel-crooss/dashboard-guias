@@ -6,6 +6,7 @@ export interface ColumnMap {
   ciudad?: string;
   zona?: string;
   conductor?: string;
+  recurso?: string;
   fecha?: string;
   fechaCreacion?: string;
   fechaAsignacion?: string;
@@ -46,6 +47,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "Ciudad",
       zona: "Zona",
       conductor: "Conductor",
+      recurso: "Recurso",
       fecha: "Fecha", // el encabezado real trae espacios extra; se compara recortado
       fechaCreacion: "Fecha de creacion",
       fechaAsignacion: "asignado",
@@ -97,6 +99,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       cliente: "Cliente",
       ciudad: "Ciudad",
       conductor: "Conductor",
+      recurso: "Recurso",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
       fechaAsignacion: "asignado",
@@ -134,6 +137,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "CIUDAD UNIFI8CADA", // typo original de la hoja fuente, se respeta tal cual
       zona: "Zona",
       conductor: "Conductor",
+      recurso: "Recurso",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
       fechaAsignacion: "asignado",
@@ -152,6 +156,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "CIUDAD UNIFICADA",
       zona: "Zona",
       conductor: "Conductor",
+      recurso: "Recurso",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
       fechaAsignacion: "asignado",
@@ -172,6 +177,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "CIUDAD UNIFICADA",
       zona: "Zona",
       conductor: "Conductor",
+      recurso: "Recurso",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
       fechaAsignacion: "asignado",
@@ -191,6 +197,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "CIUDAD UNIFICADA",
       zona: "Zona",
       conductor: "Conductor",
+      recurso: "Recurso",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
       fechaAsignacion: "asignado",
@@ -210,6 +217,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "CIUDAD UNIFICADA",
       zona: "Zona",
       conductor: "Conductor",
+      recurso: "Recurso",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
       fechaAsignacion: "asignado",
@@ -229,6 +237,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "CIUDAD UNIFICADA",
       zona: "Zona",
       conductor: "Conductor",
+      recurso: "Recurso",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
       fechaAsignacion: "asignado",
@@ -248,6 +257,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "CIUDAD UNIFICADA",
       zona: "Zona",
       conductor: "Conductor",
+      recurso: "Recurso",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
       fechaAsignacion: "asignado",
@@ -267,6 +277,7 @@ export const PROJECT_PROFILES: ProjectProfile[] = [
       ciudad: "Ciudad",
       zona: "Zona",
       conductor: "Conductor",
+      recurso: "Recurso",
       fecha: "Fecha",
       fechaCreacion: "Fecha de creacion",
       fechaAsignacion: "asignado",

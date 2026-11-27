@@ -8,6 +8,8 @@ export interface GuiaRecord {
   ciudad: string;
   zona: string;
   conductor: string;
+  /** Columna "Recurso" cuando el perfil la tiene como campo independiente del conductor. */
+  recurso: string;
   fechaCreacion: string | null; // ISO string
   fecha: string | null; // columna "Fecha" — fecha de referencia para antigüedad y pico por día
   fechaAsignacion: string | null; // columna "asignado" cuando el perfil la tiene

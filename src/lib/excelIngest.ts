@@ -127,6 +127,7 @@ export async function ingestWorkbook(input: Readable): Promise<IngestSummary> {
           ciudad: get(profile.columns.ciudad),
           zona: get(profile.columns.zona),
           conductor: get(profile.columns.conductor),
+          recurso: get(profile.columns.recurso),
           fecha: getDate(profile.columns.fecha),
           fechaCreacion: getDate(profile.columns.fechaCreacion),
           fechaAsignacion: getDate(profile.columns.fechaAsignacion),
