@@ -9,7 +9,13 @@ const MODES: { value: DateFilterMode; label: string }[] = [
   { value: "range", label: "Rango" },
 ];
 
-const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat("es-CO", { month: "long", year: "numeric" });
+// timeZone fijo a UTC: si no, el navegador corre el "1" del mes al día anterior cuando su
+// zona va detrás de UTC (ej. Colombia, UTC-5), mostrando "octubre" para una fecha de noviembre.
+const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat("es-CO", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
 /** "2026-12" -> "diciembre 2026" */
 function formatMonthLabel(yyyyMM: string): string {
