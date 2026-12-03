@@ -5,16 +5,22 @@ import { readJson, PATHS } from "@/lib/storage";
 import type { GuiaRecord } from "@/lib/types";
 import { userGuard } from "@/lib/currentUser";
 import { countCommentsByGuia, listAllComments } from "@/lib/comments";
+import { filterRecordsByScope, getCurrentScope } from "@/lib/scope";
 
 export async function GET() {
   const denied = await userGuard();
   if (denied) return denied;
 
-  const projects = await listProjects();
+  const scope = await getCurrentScope();
+  const allProjects = await listProjects();
+  const projects = scope
+    ? allProjects.filter((p) => scope.projectIds.has(p.id) || scope.cities.size > 0)
+    : allProjects;
 
   const perProject = await Promise.all(
     projects.map(async (p) => {
-      const records = (await readJson<GuiaRecord[]>(PATHS.projectData(p.id))) ?? [];
+      const stored = (await readJson<GuiaRecord[]>(PATHS.projectData(p.id))) ?? [];
+      const records = filterRecordsByScope(scope, p.id, stored);
       const report = computeReport(records);
       const counts = await countCommentsByGuia(p.id);
       const sinJustificar = records
@@ -25,12 +31,17 @@ export async function GET() {
         proyecto: p.name,
         proyectoId: p.id,
       }));
-      const comments = (await listAllComments(p.id)).map((c) => ({
-        ...c,
-        resolved: c.resolved ?? false,
-        proyecto: p.name,
-        proyectoId: p.id,
-      }));
+      // Los comentarios se guardan por proyecto, no vienen de `records` — hay que filtrarlos
+      // aparte contra las guías que sí quedaron visibles para este alcance.
+      const visibleGuias = new Set(records.map((r) => r.guia));
+      const comments = (await listAllComments(p.id))
+        .filter((c) => !scope || visibleGuias.has(c.guia))
+        .map((c) => ({
+          ...c,
+          resolved: c.resolved ?? false,
+          proyecto: p.name,
+          proyectoId: p.id,
+        }));
       return {
         id: p.id,
         name: p.name,

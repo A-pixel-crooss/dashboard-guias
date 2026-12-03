@@ -4,6 +4,7 @@ import { computeReport } from "@/lib/report";
 import { readJson, PATHS } from "@/lib/storage";
 import type { GuiaRecord } from "@/lib/types";
 import { userGuard } from "@/lib/currentUser";
+import { canAccessProject, filterRecordsByScope, getCurrentScope } from "@/lib/scope";
 
 export async function GET(
   _req: NextRequest,
@@ -17,7 +18,13 @@ export async function GET(
     return NextResponse.json({ error: "Proyecto no encontrado" }, { status: 404 });
   }
 
-  const records = (await readJson<GuiaRecord[]>(PATHS.projectData(id))) ?? [];
+  const scope = await getCurrentScope();
+  if (scope && !canAccessProject(scope, id) && scope.cities.size === 0) {
+    return NextResponse.json({ error: "No tienes acceso a este proyecto" }, { status: 403 });
+  }
+
+  const all = (await readJson<GuiaRecord[]>(PATHS.projectData(id))) ?? [];
+  const records = filterRecordsByScope(scope, id, all);
   const report = computeReport(records);
 
   return NextResponse.json({ project, report });

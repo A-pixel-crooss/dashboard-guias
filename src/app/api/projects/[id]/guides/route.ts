@@ -3,6 +3,7 @@ import { userGuard } from "@/lib/currentUser";
 import { readJson, PATHS } from "@/lib/storage";
 import { canonicalEstado } from "@/lib/estadoNormalize";
 import type { GuiaRecord } from "@/lib/types";
+import { filterRecordsByScope, getCurrentScope } from "@/lib/scope";
 
 /** Devuelve guías del proyecto filtradas por estado y/o mes (YYYY-MM), para drill-downs. */
 export async function GET(
@@ -16,8 +17,9 @@ export async function GET(
   const estado = req.nextUrl.searchParams.get("estado");
   const month = req.nextUrl.searchParams.get("month");
 
-  const records = (await readJson<GuiaRecord[]>(PATHS.projectData(id))) ?? [];
-  let filtered = records;
+  const scope = await getCurrentScope();
+  const all = (await readJson<GuiaRecord[]>(PATHS.projectData(id))) ?? [];
+  let filtered = filterRecordsByScope(scope, id, all);
   if (estado) {
     filtered = filtered.filter((r) => canonicalEstado(r.estado) === estado);
   }
