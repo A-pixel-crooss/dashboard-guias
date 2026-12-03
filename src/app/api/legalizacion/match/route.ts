@@ -24,13 +24,9 @@ export async function POST(req: NextRequest) {
   }
 
   const projects = await listProjects();
-  const { guiasLegalizadasPorProyecto, errores } = await fetchLegalizacionData(
-    projects.map((p) => ({ key: p.id, displayName: p.name }))
+  const { guiasLegalizadasPorProyecto, coveredProjectIds, errores } = await fetchLegalizacionData(
+    projects.map((p) => ({ key: p.id }))
   );
-
-  const coveredProjectIds = Array.from(guiasLegalizadasPorProyecto.entries())
-    .filter(([, m]) => m.size > 0)
-    .map(([id]) => id);
 
   const tags: Record<string, string | null> = {};
   for (const { projectId, guia } of items) {
@@ -39,5 +35,5 @@ export async function POST(req: NextRequest) {
     if (map?.has(guia)) tags[`${projectId}:${guia}`] = map.get(guia) ?? null;
   }
 
-  return NextResponse.json({ tags, coveredProjectIds, errores });
+  return NextResponse.json({ tags, coveredProjectIds: Array.from(coveredProjectIds), errores });
 }

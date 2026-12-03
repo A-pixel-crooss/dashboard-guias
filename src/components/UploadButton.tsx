@@ -57,11 +57,11 @@ export function UploadButton({
         <label
           className={`cursor-pointer rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:brightness-110 ${busy ? "opacity-60 pointer-events-none" : ""}`}
         >
-          {busy ? "Procesando…" : "Subir archivo (.csv)"}
+          {busy ? "Procesando…" : "Subir archivo (.xlsx)"}
           <input
             ref={inputRef}
             type="file"
-            accept=".csv,.txt"
+            accept=".xlsx"
             className="hidden"
             onChange={handleChange}
             disabled={busy}

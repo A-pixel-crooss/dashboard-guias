@@ -41,8 +41,7 @@ type SortKey =
   | "estado"
   | "cliente"
   | "ciudad"
-  | "conductor"
-  | "recurso"
+  | "placa"
   | "fechaCreacion"
   | "fechaAsignacion"
   | "diasAbierta"
@@ -197,7 +196,7 @@ export function GuiasTable({
           return (av - bv) * dir;
         }
         default: {
-          const key = sortKey as "guia" | "estado" | "cliente" | "ciudad" | "conductor" | "recurso";
+          const key = sortKey as "guia" | "estado" | "cliente" | "ciudad" | "placa";
           return (a[key] ?? "").localeCompare(b[key] ?? "") * dir;
         }
       }
@@ -253,8 +252,7 @@ export function GuiasTable({
         Novedad: r.novedad,
         Cliente: r.cliente,
         Ciudad: r.ciudad,
-        Conductor: r.conductor,
-        Recurso: r.recurso,
+        Placa: r.placa ?? "",
         ...(showProyecto ? { Proyecto: r.proyecto ?? "" } : {}),
         "Fecha creación": formatDateTime(r.fechaCreacion ?? r.fecha),
         "Fecha asignación": formatDateTime(r.fechaAsignacion),
@@ -398,11 +396,8 @@ export function GuiasTable({
                   <th className="sortable-th" onClick={() => toggleSort("ciudad")}>
                     Ciudad{sortIndicator("ciudad")}
                   </th>
-                  <th className="sortable-th" onClick={() => toggleSort("conductor")}>
-                    Conductor{sortIndicator("conductor")}
-                  </th>
-                  <th className="sortable-th" onClick={() => toggleSort("recurso")}>
-                    Recurso{sortIndicator("recurso")}
+                  <th className="sortable-th" onClick={() => toggleSort("placa")}>
+                    Placa{sortIndicator("placa")}
                   </th>
                   {showProyecto && <th>Proyecto</th>}
                   <th className="sortable-th" onClick={() => toggleSort("fechaCreacion")}>
@@ -442,8 +437,7 @@ export function GuiasTable({
                       <td>{r.novedad}</td>
                       <td>{r.cliente || "—"}</td>
                       <td>{r.ciudad || "—"}</td>
-                      <td>{r.conductor || "—"}</td>
-                      <td>{r.recurso || "—"}</td>
+                      <td>{r.placa || "—"}</td>
                       {showProyecto && <td>{r.proyecto ?? "—"}</td>}
                       <td>{formatDateTime(r.fechaCreacion ?? r.fecha)}</td>
                       <td>{formatDateTime(r.fechaAsignacion)}</td>

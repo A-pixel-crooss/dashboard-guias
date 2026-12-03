@@ -4,12 +4,14 @@ export interface ColumnMap {
   novedad?: string;
   cliente?: string;
   ciudad?: string;
-  zona?: string;
-  conductor?: string;
-  recurso?: string;
+  placa?: string;
   fecha?: string;
   fechaCreacion?: string;
   fechaAsignacion?: string;
+  /** Columna "Se legalizó?" (valores "Si"/"No") cuando el archivo trae el dato embebido. */
+  legalizado?: string;
+  /** Columna "Fecha de legalización" cuando el archivo trae el dato embebido. */
+  fechaLegalizacion?: string;
 }
 
 export interface SubProjectFilter {
@@ -30,278 +32,133 @@ export interface ProjectProfile {
 }
 
 /**
- * Perfiles derivados de "DATAS DAHS DIARIO.xlsx" (hoja "analisis" + inspección de encabezados).
- * Cada hoja de origen tiene su propio esquema de columnas; algunas agrupan varios clientes
- * reales que se separan por una columna "PROYECTO(S)".
+ * Formato vigente desde noviembre 2026 ("Estados Cross Noviembre.xlsx" en adelante):
+ * una sola hoja "gestión" con los proyectos mezclados, separados por la columna "PROYECTO".
+ * El mismo esquema de columnas sirve también para la subida por proyecto individual
+ * (ver ingestSingleProjectWorkbook en excelIngest.ts), que sencillamente no aplica
+ * subProjectFilter porque el archivo ya viene de un solo proyecto.
  */
+export const UNIFIED_SHEET = "gestión";
+
+export const UNIFIED_COLUMNS: ColumnMap = {
+  guia: "Guia",
+  estado: "estado final",
+  novedad: "OBSERBACIÓN", // typo original del encabezado de la hoja fuente, se respeta tal cual
+  cliente: "Cliente",
+  ciudad: "CIUDAD",
+  placa: "PLACA",
+  fecha: "Fecha",
+  fechaAsignacion: "Fecha asignado",
+  legalizado: "Se leaglizo?", // idem, typo original
+  fechaLegalizacion: "Fecha de legalización",
+};
+
+export const UNIFIED_COMPLETED_VALUES = ["finalizado", "entregado"];
+
 export const PROJECT_PROFILES: ProjectProfile[] = [
   {
     key: "boticario",
     displayName: "Boticario",
-    sourceSheet: "BOTICARIO",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "Ciudad",
-      zona: "Zona",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha", // el encabezado real trae espacios extra; se compara recortado
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["BOTICARIO"] },
   },
   {
     key: "loreal",
     displayName: "L'Oréal",
-    sourceSheet: "LOREAL-SERVI",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Motivo",
-      cliente: "Nombre Cliente",
-      ciudad: "CIUDAD", // columna unificada (BD) según hoja "analisis"
-      conductor: "Mensajero",
-      fecha: "Fecha",
-      fechaAsignacion: "Fecha salida Ruta", // esta hoja no tiene columna "asignado"
-    },
-    completedValues: ["entregado"],
-    subProjectFilter: { column: "PROYECTOS", values: ["L'ORÉAL"] },
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["L'ORÉAL"] },
   },
   {
     key: "servienvios",
     displayName: "Servienvíos",
-    sourceSheet: "LOREAL-SERVI",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Motivo",
-      cliente: "Nombre Cliente",
-      ciudad: "CIUDAD",
-      conductor: "Mensajero",
-      fecha: "Fecha",
-      fechaAsignacion: "Fecha salida Ruta", // esta hoja no tiene columna "asignado"
-    },
-    completedValues: ["entregado"],
-    subProjectFilter: { column: "PROYECTOS", values: ["SERVIENVIOS"] },
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["SERVIENVIOS"] },
   },
   {
     key: "colsubsidio",
     displayName: "Colsubsidio",
-    sourceSheet: "COLSUB",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "CIUDAD UNIFICADA",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
-    // Excluye "COLSUBSIDIO PLANTA FIJA": no pertenece a este reporte (indicación del usuario).
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
     subProjectFilter: { column: "PROYECTO", values: ["COLSUBSIDIO"] },
   },
   {
     key: "velino",
     displayName: "Velino",
-    sourceSheet: "VELINO",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Destinatario",
-      ciudad: "Ciudad destinatario",
-      conductor: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["entregado"],
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["VELINO"] },
   },
   {
     key: "true-blue",
     displayName: "True Blue",
-    sourceSheet: "TRUR BLUE",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "CIUDAD UNIFI8CADA", // typo original de la hoja fuente, se respeta tal cual
-      zona: "Zona",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["TRUE BLUE"] },
   },
   {
     key: "medicarte",
     displayName: "Medicarte",
-    sourceSheet: "CROSS",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "CIUDAD UNIFICADA",
-      zona: "Zona",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
     // Se agrupa "MEDICARTE LEGALIZACIÓN" dentro de Medicarte (mismo cliente, proceso de legalización).
-    subProjectFilter: { column: "PROYECTOS", values: ["MEDICARTE", "MEDICARTE LEGALIZACIÓN"] },
+    subProjectFilter: { column: "PROYECTO", values: ["MEDICARTE", "MEDICARTE LEGALIZACIÓN"] },
   },
   {
     key: "medic",
     displayName: "Medic",
-    sourceSheet: "CROSS",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "CIUDAD UNIFICADA",
-      zona: "Zona",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
-    subProjectFilter: { column: "PROYECTOS", values: ["MEDIC"] },
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["MEDIC"] },
   },
   {
     key: "plintron",
     displayName: "Plintron",
-    sourceSheet: "CROSS",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "CIUDAD UNIFICADA",
-      zona: "Zona",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
-    subProjectFilter: { column: "PROYECTOS", values: ["PLINTRON"] },
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["PLINTRON"] },
   },
   {
     key: "santillana",
     displayName: "Santillana",
-    sourceSheet: "CROSS",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "CIUDAD UNIFICADA",
-      zona: "Zona",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
-    subProjectFilter: { column: "PROYECTOS", values: ["SANTILLANA"] },
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["SANTILLANA"] },
   },
   {
     key: "skechers",
     displayName: "Skechers",
-    sourceSheet: "CROSS",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "CIUDAD UNIFICADA",
-      zona: "Zona",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
-    subProjectFilter: { column: "PROYECTOS", values: ["SKECHERS"] },
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["SKECHERS"] },
   },
   {
     key: "cruz-verde",
     displayName: "Cruz Verde",
-    sourceSheet: "CROSS",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "CIUDAD UNIFICADA",
-      zona: "Zona",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
-    subProjectFilter: { column: "PROYECTOS", values: ["CRUZ VERDE"] },
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["CRUZ VERDE"] },
   },
   {
     key: "cafam",
     displayName: "Cafam",
-    sourceSheet: "CROSS",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "CIUDAD UNIFICADA",
-      zona: "Zona",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
-    subProjectFilter: { column: "PROYECTOS", values: ["CAFAM"] },
-  },
-  {
-    key: "shappi",
-    displayName: "Shappi",
-    sourceSheet: "SHAPPI",
-    columns: {
-      guia: "Guia",
-      estado: "Estado",
-      novedad: "Novedad",
-      cliente: "Cliente",
-      ciudad: "Ciudad",
-      zona: "Zona",
-      conductor: "Conductor",
-      recurso: "Recurso",
-      fecha: "Fecha",
-      fechaCreacion: "Fecha de creacion",
-      fechaAsignacion: "asignado",
-    },
-    completedValues: ["finalizado"],
+    sourceSheet: UNIFIED_SHEET,
+    columns: UNIFIED_COLUMNS,
+    completedValues: UNIFIED_COMPLETED_VALUES,
+    subProjectFilter: { column: "PROYECTO", values: ["CAFAM"] },
   },
 ];

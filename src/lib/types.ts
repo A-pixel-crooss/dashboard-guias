@@ -6,13 +6,15 @@ export interface GuiaRecord {
   novedad: string;
   cliente: string;
   ciudad: string;
-  zona: string;
-  conductor: string;
-  /** Columna "Recurso" cuando el perfil la tiene como campo independiente del conductor. */
-  recurso: string;
+  /** Placa del vehículo (formato de archivo "gestión" vigente desde noviembre 2026). */
+  placa?: string;
   fechaCreacion: string | null; // ISO string
   fecha: string | null; // columna "Fecha" — fecha de referencia para antigüedad y pico por día
   fechaAsignacion: string | null; // columna "asignado" cuando el perfil la tiene
+  /** true/false cuando el archivo trae el dato de legalización embebido ("Se legalizó?"); undefined si no aplica. */
+  legalizado?: boolean;
+  /** Fecha de legalización (ISO, solo día) cuando legalizado=true. */
+  fechaLegalizacion?: string | null;
 }
 
 export interface ProjectMeta {

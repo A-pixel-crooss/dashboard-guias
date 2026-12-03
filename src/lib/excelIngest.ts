@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import type { Readable } from "stream";
-import { PROJECT_PROFILES, type ProjectProfile } from "./profiles";
+import { PROJECT_PROFILES, type ColumnMap, type ProjectProfile } from "./profiles";
 import type { GuiaRecord } from "./types";
 import { normalizeLower, normalizeUpper } from "./text";
 
@@ -42,6 +42,50 @@ function cellDateIso(value: unknown): string | null {
   const iso = text.includes("T") ? text : text.replace(" ", "T");
   const d = new Date(iso);
   return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+interface RowLike {
+  getCell(idx: number): CellLike;
+}
+
+/** Construye un GuiaRecord a partir de una fila ya indexada por encabezado; null si falta guía/estado. */
+function buildRecord(
+  row: RowLike,
+  headerIndex: Record<string, number>,
+  columns: ColumnMap,
+  completedValues: string[]
+): GuiaRecord | null {
+  const get = (col?: string): string => {
+    if (!col) return "";
+    const idx = headerIndex[col];
+    if (!idx) return "";
+    return cellText(row.getCell(idx).value).trim();
+  };
+  const getDate = (col?: string): string | null => {
+    if (!col) return null;
+    const idx = headerIndex[col];
+    if (!idx) return null;
+    return cellDateIso(row.getCell(idx).value);
+  };
+
+  const guia = get(columns.guia);
+  const estado = get(columns.estado);
+  if (!guia || !estado) return null;
+
+  return {
+    guia,
+    estado,
+    completado: completedValues.includes(normalizeLower(estado)),
+    novedad: get(columns.novedad) || "Sin novedad",
+    cliente: get(columns.cliente),
+    ciudad: get(columns.ciudad),
+    placa: columns.placa ? get(columns.placa) : undefined,
+    fecha: getDate(columns.fecha),
+    fechaCreacion: getDate(columns.fechaCreacion),
+    fechaAsignacion: getDate(columns.fechaAsignacion),
+    legalizado: columns.legalizado ? normalizeLower(get(columns.legalizado)) === "si" : undefined,
+    fechaLegalizacion: columns.fechaLegalizacion ? getDate(columns.fechaLegalizacion) : undefined,
+  };
 }
 
 /** Lee el workbook en modo streaming y separa las filas en los proyectos reales según los perfiles. */
@@ -89,19 +133,6 @@ export async function ingestWorkbook(input: Readable): Promise<IngestSummary> {
       }
       if (!headerIndex) continue;
 
-      const get = (col?: string): string => {
-        if (!col) return "";
-        const idx = headerIndex![col];
-        if (!idx) return "";
-        return cellText(row.getCell(idx).value).trim();
-      };
-      const getDate = (col?: string): string | null => {
-        if (!col) return null;
-        const idx = headerIndex![col];
-        if (!idx) return null;
-        return cellDateIso(row.getCell(idx).value);
-      };
-
       for (const profile of profiles) {
         if (profile.subProjectFilter) {
           const colIdx = headerIndex[profile.subProjectFilter.column];
@@ -114,25 +145,8 @@ export async function ingestWorkbook(input: Readable): Promise<IngestSummary> {
           if (!matches) continue;
         }
 
-        const guia = get(profile.columns.guia);
-        const estado = get(profile.columns.estado);
-        if (!guia || !estado) continue;
-
-        const record: GuiaRecord = {
-          guia,
-          estado,
-          completado: profile.completedValues.includes(normalizeLower(estado)),
-          novedad: get(profile.columns.novedad) || "Sin novedad",
-          cliente: get(profile.columns.cliente),
-          ciudad: get(profile.columns.ciudad),
-          zona: get(profile.columns.zona),
-          conductor: get(profile.columns.conductor),
-          recurso: get(profile.columns.recurso),
-          fecha: getDate(profile.columns.fecha),
-          fechaCreacion: getDate(profile.columns.fechaCreacion),
-          fechaAsignacion: getDate(profile.columns.fechaAsignacion),
-        };
-        resultsByKey.get(profile.key)!.push(record);
+        const record = buildRecord(row, headerIndex, profile.columns, profile.completedValues);
+        if (record) resultsByKey.get(profile.key)!.push(record);
       }
     }
   }
@@ -144,4 +158,54 @@ export async function ingestWorkbook(input: Readable): Promise<IngestSummary> {
   }));
 
   return { results, sheetsSeen, sheetsIgnored };
+}
+
+export interface SingleProjectIngestResult {
+  records: GuiaRecord[];
+  sheetName: string | null;
+  totalRows: number;
+}
+
+/**
+ * Lee un .xlsx de un solo proyecto con el mismo esquema de columnas del archivo maestro
+ * (ver UNIFIED_COLUMNS en profiles.ts), sin filtrar por columna "PROYECTO" porque el
+ * archivo ya viene acotado a un proyecto. Solo procesa la primera hoja con datos.
+ */
+export async function ingestSingleProjectWorkbook(
+  input: Readable,
+  columns: ColumnMap,
+  completedValues: string[]
+): Promise<SingleProjectIngestResult> {
+  const workbookReader = new ExcelJS.stream.xlsx.WorkbookReader(input, {
+    sharedStrings: "cache",
+    hyperlinks: "ignore",
+    styles: "cache",
+    worksheets: "emit",
+  });
+
+  for await (const worksheetReader of workbookReader) {
+    const sheetName = (worksheetReader as unknown as { name: string }).name;
+    let headerIndex: Record<string, number> | null = null;
+    const records: GuiaRecord[] = [];
+    let totalRows = 0;
+
+    for await (const row of worksheetReader) {
+      if (row.number === 1) {
+        headerIndex = {};
+        row.eachCell({ includeEmpty: false }, (cell: CellLike, colNumber: number) => {
+          const text = cellText(cell.value).trim();
+          if (text) headerIndex![text] = colNumber;
+        });
+        continue;
+      }
+      if (!headerIndex) continue;
+      totalRows++;
+      const record = buildRecord(row, headerIndex, columns, completedValues);
+      if (record) records.push(record);
+    }
+
+    return { records, sheetName, totalRows };
+  }
+
+  return { records: [], sheetName: null, totalRows: 0 };
 }

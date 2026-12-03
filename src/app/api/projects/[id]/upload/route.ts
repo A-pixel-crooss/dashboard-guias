@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { decodeFileBuffer, parseCsvText } from "@/lib/parse";
+import { Readable } from "stream";
+import { ingestSingleProjectWorkbook } from "@/lib/excelIngest";
+import { UNIFIED_COLUMNS, UNIFIED_COMPLETED_VALUES } from "@/lib/profiles";
 import { getProject, updateProjectMeta } from "@/lib/projects";
 import { adminGuard } from "@/lib/currentUser";
 import { normalizeDate, saveSnapshot } from "@/lib/snapshots";
@@ -25,36 +27,41 @@ export async function POST(
   }
 
   const lowerName = file.name.toLowerCase();
-  if (!lowerName.endsWith(".csv") && !lowerName.endsWith(".txt")) {
+  if (!lowerName.endsWith(".xlsx")) {
     return NextResponse.json(
-      { error: "Formato no soportado. Sube un archivo .csv exportado del sistema." },
+      {
+        error:
+          "Formato no soportado. Sube un .xlsx con las mismas columnas del Excel maestro (Guia, Fecha, estado final, PLACA, OBSERBACIÓN, Se legalizó?, Fecha de legalización, CIUDAD, Cliente, Fecha asignado), ya filtrado a este proyecto.",
+      },
       { status: 400 }
     );
   }
 
   if (file.size > MAX_FILE_SIZE) {
     return NextResponse.json(
-      { error: "El archivo es demasiado grande (máximo 4 MB)." },
-      { status: 400 }
-    );
-  }
-
-  const buffer = new Uint8Array(await file.arrayBuffer());
-  const text = decodeFileBuffer(buffer);
-  const { records, totalRows, skippedRows, missingColumns } = parseCsvText(text);
-
-  if (missingColumns.length > 0) {
-    return NextResponse.json(
       {
-        error: `El archivo no tiene las columnas requeridas: ${missingColumns.join(", ")}. Verifica que sea una exportación válida.`,
+        error:
+          "El archivo es demasiado grande (máximo 4 MB). Si el proyecto tiene muchas filas, súbelo desde el Excel maestro.",
       },
       { status: 400 }
     );
   }
 
+  const nodeStream = Readable.fromWeb(
+    file.stream() as unknown as import("stream/web").ReadableStream<Uint8Array>
+  );
+  const { records, totalRows } = await ingestSingleProjectWorkbook(
+    nodeStream,
+    UNIFIED_COLUMNS,
+    UNIFIED_COMPLETED_VALUES
+  );
+
   if (records.length === 0) {
     return NextResponse.json(
-      { error: "No se encontraron filas válidas en el archivo." },
+      {
+        error:
+          "No se encontraron filas válidas. Verifica que la primera hoja tenga encabezados en la primera fila, con al menos las columnas Guia y estado final.",
+      },
       { status: 400 }
     );
   }
@@ -71,7 +78,7 @@ export async function POST(
     project: updated,
     totalRows,
     importedRows: records.length,
-    skippedRows,
+    skippedRows: totalRows - records.length,
     date,
   });
 }

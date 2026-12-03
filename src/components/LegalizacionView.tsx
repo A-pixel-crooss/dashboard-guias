@@ -82,7 +82,7 @@ export function LegalizacionView() {
   }
 
   if (loading && !data) {
-    return <p className="py-10 text-center text-sm text-[var(--muted)]">Consultando las hojas de legalización en vivo…</p>;
+    return <p className="py-10 text-center text-sm text-[var(--muted)]">Cargando datos de legalización…</p>;
   }
   if (error) {
     return <p className="py-10 text-center text-sm text-[var(--bad)]">{error}</p>;
@@ -103,8 +103,8 @@ export function LegalizacionView() {
             Legalización
           </h2>
           <p className="panel-sub">
-            Cruce en vivo contra las hojas de legalización de los coordinadores — valida que toda guía
-            finalizada (u otro estado que ya legaliza) quede registrada.
+            Basado en las columnas &quot;Se legalizó?&quot; y &quot;Fecha de legalización&quot; que trae el
+            archivo subido — valida que toda guía finalizada (u otro estado que ya cierra) quede registrada.
           </p>
         </div>
         <button
@@ -146,8 +146,8 @@ export function LegalizacionView() {
         <div className="border-b border-[var(--border)] px-4 py-3">
           <h3 className="panel-title">Resumen por proyecto</h3>
           <p className="panel-sub">
-            Solo se valida contra proyectos con hoja de legalización asociada (Colsubsidio, Cafam,
-            Medicarte, Medic, Plintron, Servienvíos, y lo que reporten las pestañas por ciudad).
+            Solo se muestra para proyectos cuyo último archivo subido trae el dato de legalización
+            embebido.
           </p>
         </div>
         <table className="data-table">

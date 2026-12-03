@@ -22,8 +22,8 @@ export async function GET(req: NextRequest) {
 
   const allProjects = await listProjects();
   const projects = projectId ? allProjects.filter((p) => p.id === projectId) : allProjects;
-  const { guiasLegalizadasPorProyecto } = await fetchLegalizacionData(
-    allProjects.map((p) => ({ key: p.id, displayName: p.name }))
+  const { guiasLegalizadasPorProyecto, coveredProjectIds } = await fetchLegalizacionData(
+    allProjects.map((p) => ({ key: p.id }))
   );
 
   const records: (GuiaRecord & {
@@ -34,9 +34,9 @@ export async function GET(req: NextRequest) {
   })[] = [];
   let total = 0;
   for (const p of projects) {
+    // Sin dato de legalización embebido no hay nada que validar para este proyecto.
+    if (!coveredProjectIds.has(p.id)) continue;
     const legalizadas = guiasLegalizadasPorProyecto.get(p.id) ?? new Map<string, string | null>();
-    // Sin hoja de legalización asociada no hay nada que validar para este proyecto.
-    if (legalizadas.size === 0) continue;
     const projectRecords = (await readJson<GuiaRecord[]>(PATHS.projectData(p.id))) ?? [];
     for (const r of projectRecords) {
       const legalizado = legalizadas.has(r.guia);

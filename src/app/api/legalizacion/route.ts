@@ -11,15 +11,15 @@ export async function GET() {
   if (denied) return denied;
 
   const projects = await listProjects();
-  const { guiasLegalizadasPorProyecto, errores } = await fetchLegalizacionData(
-    projects.map((p) => ({ key: p.id, displayName: p.name }))
+  const { guiasLegalizadasPorProyecto, coveredProjectIds, errores } = await fetchLegalizacionData(
+    projects.map((p) => ({ key: p.id }))
   );
 
   const porProyecto = await Promise.all(
     projects.map(async (p) => {
       const records = (await readJson<GuiaRecord[]>(PATHS.projectData(p.id))) ?? [];
       const legalizadas = guiasLegalizadasPorProyecto.get(p.id) ?? new Map<string, string | null>();
-      const cubierto = legalizadas.size > 0;
+      const cubierto = coveredProjectIds.has(p.id);
       let totalLegalizadas = 0;
       let totalFinalizadasSinLegalizar = 0;
       let totalSinLegalizar = 0;
