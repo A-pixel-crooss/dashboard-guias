@@ -42,6 +42,12 @@ export interface NovedadCount {
   count: number;
 }
 
+export interface EstadoMesCount {
+  estado: string;
+  mes: string; // yyyy-mm
+  count: number;
+}
+
 export interface DailyCount {
   fecha: string; // yyyy-mm-dd
   count: number;
@@ -65,6 +71,8 @@ export interface ProjectReport {
   /** Finalizado / (Finalizado + Novedad) — sobre lo ya cerrado, cuánto cerró bien. */
   porcentajeEfectividad: number;
   byEstado: StatusCount[];
+  /** Mismo conteo que byEstado, cruzado con el mes — para la tabla exportable por estado/mes. */
+  porEstadoYMes: EstadoMesCount[];
   /** Distribución de guías por "Cantidad estados" (1, 2, 3…) — más de 1 indica revisión/duplicado. */
   porCantidadEstados: StatusCount[];
   finalizadoPorNovedad: NovedadCount[];
@@ -86,6 +94,16 @@ export interface ProjectSummary {
   porcentajeEfectividad: number;
 }
 
+export interface CityProjectStat {
+  proyectoId: string;
+  proyectoNombre: string;
+  totalGuias: number;
+  totalFinalizado: number;
+  totalNovedad: number;
+  totalPendientes: number;
+  porcentajeEfectividad: number;
+}
+
 export interface CityStat {
   ciudad: string;
   totalGuias: number;
@@ -93,6 +111,8 @@ export interface CityStat {
   totalNovedad: number;
   totalPendientes: number;
   porcentajeEfectividad: number;
+  /** Desglose por proyecto dentro de esta ciudad (cada ciudad tiene varios proyectos activos). */
+  porProyecto: CityProjectStat[];
 }
 
 export interface UnifiedReport extends ProjectReport {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { GuiaRecord, ProjectReport } from "@/lib/types";
 import { ReportStats } from "./ReportStats";
 import { EstadoChart } from "./charts/EstadoChart";
+import { EstadoPorMesTable } from "./charts/EstadoPorMesTable";
 import { DailyChart } from "./charts/DailyChart";
 import { GuiasTable } from "./GuiasTable";
 import { DrilldownModal } from "./DrilldownModal";
@@ -29,11 +30,14 @@ export function ReportBody({
     rows: GuiaRecord[];
     loading: boolean;
   } | null>(null);
+  const [estadoView, setEstadoView] = useState<"chart" | "table">("chart");
 
   async function handleEstadoClick(estado: string) {
-    if (!projectId) return;
     setEstadoDrill({ estado, rows: [], loading: true });
-    const res = await fetch(`/api/projects/${projectId}/guides?estado=${encodeURIComponent(estado)}`);
+    const url = projectId
+      ? `/api/projects/${projectId}/guides?estado=${encodeURIComponent(estado)}`
+      : `/api/report/unified/guides?estado=${encodeURIComponent(estado)}`;
+    const res = await fetch(url);
     const data = await res.json();
     setEstadoDrill({ estado, rows: data.records ?? [], loading: false });
   }
@@ -43,11 +47,27 @@ export function ReportBody({
       {!hideStats && <ReportStats report={report} />}
 
       <div className="panel p-4">
-        <h3 className="panel-title">Cantidad por estado</h3>
-        <p className="panel-sub mb-2">
-          Todas las guías del período{projectId ? " — clic en una barra para ver el detalle" : ""}
-        </p>
-        <EstadoChart data={report.byEstado} onBarClick={projectId ? handleEstadoClick : undefined} />
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div>
+            <h3 className="panel-title">Cantidad por estado</h3>
+            <p className="panel-sub">
+              {estadoView === "chart"
+                ? "Todas las guías del período — clic en una barra para ver el detalle"
+                : "Desglose por estado y mes — exporta para enviarlo al encargado"}
+            </p>
+          </div>
+          <button
+            onClick={() => setEstadoView((v) => (v === "chart" ? "table" : "chart"))}
+            className="shrink-0 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
+          >
+            {estadoView === "chart" ? "Ver como tabla" : "Ver como gráfica"}
+          </button>
+        </div>
+        {estadoView === "chart" ? (
+          <EstadoChart data={report.byEstado} onBarClick={handleEstadoClick} />
+        ) : (
+          <EstadoPorMesTable data={report.porEstadoYMes} exportFilename={`${filePrefix}_estado_por_mes`} />
+        )}
       </div>
 
       <div className="panel p-4">

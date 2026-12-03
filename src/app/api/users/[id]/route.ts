@@ -27,11 +27,24 @@ export async function PATCH(
       }
       await updateUserPassword(id, body.password);
     }
-    const profilePatch: { name?: string; email?: string; role?: "admin" | "viewer"; active?: boolean } = {};
+    const profilePatch: {
+      name?: string;
+      email?: string;
+      role?: "admin" | "viewer";
+      active?: boolean;
+      assignedProjectIds?: string[];
+      assignedCities?: string[];
+    } = {};
     if (typeof body.name === "string") profilePatch.name = body.name;
     if (typeof body.email === "string" && body.email) profilePatch.email = body.email;
     if (body.role === "admin" || body.role === "viewer") profilePatch.role = body.role;
     if (typeof body.active === "boolean") profilePatch.active = body.active;
+    if (Array.isArray(body.assignedProjectIds)) {
+      profilePatch.assignedProjectIds = body.assignedProjectIds.filter((x: unknown) => typeof x === "string");
+    }
+    if (Array.isArray(body.assignedCities)) {
+      profilePatch.assignedCities = body.assignedCities.filter((x: unknown) => typeof x === "string");
+    }
     if (Object.keys(profilePatch).length > 0) {
       await updateUserProfile(id, profilePatch);
     }

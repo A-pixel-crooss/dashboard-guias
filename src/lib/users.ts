@@ -10,6 +10,10 @@ export interface UserRecord {
   active: boolean;
   passwordHash: string;
   createdAt: string;
+  /** Proyectos a cargo de este usuario (ids de ProjectMeta) — para seguimiento por encargado. */
+  assignedProjectIds?: string[];
+  /** Ciudades a cargo de este usuario (nombre tal como aparece en "CIUDAD" del archivo). */
+  assignedCities?: string[];
 }
 
 export type PublicUser = Omit<UserRecord, "passwordHash">;
@@ -48,6 +52,8 @@ export async function createUser(input: {
   name: string;
   password: string;
   role: "admin" | "viewer";
+  assignedProjectIds?: string[];
+  assignedCities?: string[];
 }): Promise<PublicUser> {
   const users = await listAll();
   const normalized = input.email.trim().toLowerCase();
@@ -62,6 +68,8 @@ export async function createUser(input: {
     active: true,
     passwordHash: await hashPassword(input.password),
     createdAt: new Date().toISOString(),
+    assignedProjectIds: input.assignedProjectIds ?? [],
+    assignedCities: input.assignedCities ?? [],
   };
   users.push(user);
   await writeJson(PATHS.users, users);
@@ -89,6 +97,8 @@ export interface UserProfileUpdate {
   email?: string;
   role?: "admin" | "viewer";
   active?: boolean;
+  assignedProjectIds?: string[];
+  assignedCities?: string[];
 }
 
 export async function updateUserProfile(id: string, patch: UserProfileUpdate): Promise<PublicUser> {
@@ -112,6 +122,12 @@ export async function updateUserProfile(id: string, patch: UserProfileUpdate): P
   }
   if (patch.active !== undefined) {
     user.active = patch.active;
+  }
+  if (patch.assignedProjectIds !== undefined) {
+    user.assignedProjectIds = patch.assignedProjectIds;
+  }
+  if (patch.assignedCities !== undefined) {
+    user.assignedCities = patch.assignedCities;
   }
 
   await writeJson(PATHS.users, users);

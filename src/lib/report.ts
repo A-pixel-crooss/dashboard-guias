@@ -2,6 +2,7 @@ import type {
   AgingGuia,
   CityStat,
   DailyCount,
+  EstadoMesCount,
   GuiaRecord,
   NovedadCount,
   ProjectReport,
@@ -77,6 +78,20 @@ export function computeReport(
     .map(([estado, count]) => ({ estado, count }))
     .sort((a, b) => b.count - a.count);
 
+  // Mismo conteo que byEstado, pero cruzado con el mes — para la tabla que se puede enviar
+  // al encargado y filtrar por mes (ver "Cantidad por estado" -> botón "Ver como tabla").
+  const estadoYMesMap = new Map<string, number>();
+  for (const r of records) {
+    const mes = referenceDate(r)?.slice(0, 7);
+    if (!mes) continue;
+    const key = `${canonicalEstado(r.estado)}|${mes}`;
+    estadoYMesMap.set(key, (estadoYMesMap.get(key) ?? 0) + 1);
+  }
+  const porEstadoYMes: EstadoMesCount[] = Array.from(estadoYMesMap.entries()).map(([key, count]) => {
+    const [estado, mes] = key.split("|");
+    return { estado, mes, count };
+  });
+
   const cantidadEstadosMap = countBy(
     records.filter((r) => typeof r.cantidadEstados === "number"),
     (r) => String(r.cantidadEstados)
@@ -118,16 +133,17 @@ export function computeReport(
     return max;
   }, null);
 
-  const totalCerrado = finalizados.length + conNovedad.length;
-
   return {
     totalGuias,
     totalFinalizado: finalizados.length,
     totalNovedad: conNovedad.length,
     totalPendientes: pendientes.length,
     totalAbiertasMas2Dias: abiertasMas2Dias.length,
-    porcentajeEfectividad: totalCerrado > 0 ? (finalizados.length / totalCerrado) * 100 : 0,
+    // Efectividad = (Total - Por revisar) / Total: qué porción del total ya quedó resuelta
+    // (bien o con novedad), sin contar lo que todavía está abierto/por revisar.
+    porcentajeEfectividad: totalGuias > 0 ? ((totalGuias - pendientes.length) / totalGuias) * 100 : 0,
     byEstado,
+    porEstadoYMes,
     porCantidadEstados,
     finalizadoPorNovedad,
     pendientes,
@@ -138,26 +154,67 @@ export function computeReport(
   };
 }
 
-/** Unificación por ciudad: cada ciudad tiene un encargado, esto permite comparar efectividad/novedades entre ellos. */
-function computeByCiudad(records: GuiaRecord[]): CityStat[] {
-  const map = new Map<string, { total: number; finalizado: number; novedad: number; pendiente: number }>();
+interface CiudadAcc {
+  total: number;
+  finalizado: number;
+  novedad: number;
+  pendiente: number;
+}
+
+function newAcc(): CiudadAcc {
+  return { total: 0, finalizado: 0, novedad: 0, pendiente: 0 };
+}
+
+function addToAcc(acc: CiudadAcc, r: Pick<GuiaRecord, "estado" | "completado">): void {
+  acc.total++;
+  if (!r.completado) acc.pendiente++;
+  else if (esCierreConNovedad(r)) acc.novedad++;
+  else acc.finalizado++;
+}
+
+function accToStat(v: CiudadAcc) {
+  return {
+    totalGuias: v.total,
+    totalFinalizado: v.finalizado,
+    totalNovedad: v.novedad,
+    totalPendientes: v.pendiente,
+    // Mismo criterio que porcentajeEfectividad en computeReport: (Total - Por revisar) / Total.
+    porcentajeEfectividad: v.total > 0 ? ((v.total - v.pendiente) / v.total) * 100 : 0,
+  };
+}
+
+/**
+ * Unificación por ciudad: cada ciudad tiene un encargado, esto permite comparar efectividad/
+ * novedades entre ellos. Cada ciudad trae además su propio desglose por proyecto, para ver
+ * qué proyecto concentra el problema dentro de esa ciudad.
+ */
+function computeByCiudad(records: (GuiaRecord & { proyecto?: string; proyectoId?: string })[]): CityStat[] {
+  const byCiudad = new Map<string, CiudadAcc>();
+  const byCiudadProyecto = new Map<string, Map<string, { nombre: string; acc: CiudadAcc }>>();
+
   for (const r of records) {
-    const key = r.ciudad?.trim() || "Sin ciudad";
-    const entry = map.get(key) ?? { total: 0, finalizado: 0, novedad: 0, pendiente: 0 };
-    entry.total++;
-    if (!r.completado) entry.pendiente++;
-    else if (esCierreConNovedad(r)) entry.novedad++;
-    else entry.finalizado++;
-    map.set(key, entry);
+    const ciudad = r.ciudad?.trim() || "Sin ciudad";
+    const proyectoId = r.proyectoId ?? "sin-proyecto";
+    const proyectoNombre = r.proyecto ?? "Sin proyecto";
+
+    addToAcc(byCiudad.get(ciudad) ?? byCiudad.set(ciudad, newAcc()).get(ciudad)!, r);
+
+    const porProyecto = byCiudadProyecto.get(ciudad) ?? byCiudadProyecto.set(ciudad, new Map()).get(ciudad)!;
+    const entry = porProyecto.get(proyectoId) ?? porProyecto.set(proyectoId, { nombre: proyectoNombre, acc: newAcc() }).get(proyectoId)!;
+    addToAcc(entry.acc, r);
   }
-  return Array.from(map.entries())
-    .map(([ciudad, v]) => ({
+
+  return Array.from(byCiudad.entries())
+    .map(([ciudad, acc]) => ({
       ciudad,
-      totalGuias: v.total,
-      totalFinalizado: v.finalizado,
-      totalNovedad: v.novedad,
-      totalPendientes: v.pendiente,
-      porcentajeEfectividad: v.finalizado + v.novedad > 0 ? (v.finalizado / (v.finalizado + v.novedad)) * 100 : 0,
+      ...accToStat(acc),
+      porProyecto: Array.from((byCiudadProyecto.get(ciudad) ?? new Map()).entries())
+        .map(([proyectoId, { nombre, acc: pAcc }]) => ({
+          proyectoId,
+          proyectoNombre: nombre,
+          ...accToStat(pAcc),
+        }))
+        .sort((a, b) => b.totalGuias - a.totalGuias),
     }))
     .sort((a, b) => b.totalGuias - a.totalGuias);
 }

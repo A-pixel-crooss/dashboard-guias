@@ -8,12 +8,10 @@ import { UnifiedView } from "./UnifiedView";
 import { Sidebar, type CurrentUser } from "./Sidebar";
 import { UsersSettings } from "./UsersSettings";
 import { AlertsView } from "./AlertsView";
-import { LegalizacionView } from "./LegalizacionView";
 import { AllUploadsView } from "./AllUploadsView";
 
 const SETTINGS_USERS_ID = "settings-users";
 const ALERTS_ID = "alerts";
-const LEGALIZACION_ID = "legalizacion";
 const UPLOADS_ID = "uploads";
 
 export function Dashboard() {
@@ -112,8 +110,6 @@ export function Dashboard() {
           <AllUploadsView />
         ) : activeId === ALERTS_ID ? (
           <AlertsView />
-        ) : activeId === LEGALIZACION_ID ? (
-          <LegalizacionView />
         ) : activeId === "unified" ? (
           <UnifiedView refreshKey={unifiedKey} />
         ) : (

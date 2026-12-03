@@ -1,12 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { CityStat, ProjectSummary, UnifiedReport } from "@/lib/types";
 import { ReportBody } from "./ReportBody";
 import { ReportStats } from "./ReportStats";
 import { DateFilterBar } from "./DateFilterBar";
 import { ALL_DATE_FILTER, dateFilterToSearchParams, type DateFilterValue } from "@/lib/dateFilter";
 import { formatNumber, formatPercent } from "@/lib/format";
+
+/** Escala de color por tramos (no un gradiente continuo) para el % de efectividad: reutiliza
+ * los mismos tonos de estado good/warn/bad que ya usa el resto de la app. */
+function effectivenessClass(pct: number): string {
+  if (pct >= 95) return "font-semibold text-[var(--good)] bg-[var(--good-bg)]";
+  if (pct >= 80) return "font-semibold text-[var(--warn)] bg-[var(--warn-bg)]";
+  return "font-semibold text-[var(--bad)] bg-[var(--bad-bg)]";
+}
 
 type SortKey = keyof Pick<
   ProjectSummary,
@@ -26,6 +34,16 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [citySortKey, setCitySortKey] = useState<CitySortKey>("totalGuias");
   const [citySortDir, setCitySortDir] = useState<"asc" | "desc">("desc");
+  const [expandedCities, setExpandedCities] = useState<Set<string>>(new Set());
+
+  function toggleCityExpanded(ciudad: string) {
+    setExpandedCities((prev) => {
+      const next = new Set(prev);
+      if (next.has(ciudad)) next.delete(ciudad);
+      else next.add(ciudad);
+      return next;
+    });
+  }
 
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATE_FILTER);
   const [filterLoading, setFilterLoading] = useState(false);
@@ -172,7 +190,9 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                 <td className={p.totalNovedad > 0 ? "font-semibold text-[var(--bad)]" : ""}>
                   {formatNumber(p.totalNovedad)}
                 </td>
-                <td>{formatPercent(p.porcentajeEfectividad)}</td>
+                <td className={`rounded px-1.5 py-0.5 ${effectivenessClass(p.porcentajeEfectividad)}`}>
+                  {formatPercent(p.porcentajeEfectividad)}
+                </td>
                 <td className={p.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
                   {formatNumber(p.totalPendientes)}
                 </td>
@@ -189,6 +209,7 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
         <h3 className="panel-title">Unificación por ciudad</h3>
         <p className="panel-sub">
           Cada ciudad tiene un encargado — úsala para comparar efectividad y cantidad de novedades entre ellos.
+          Clic en una ciudad para ver su desglose por proyecto.
         </p>
         <table className="data-table">
           <thead>
@@ -214,20 +235,66 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
             </tr>
           </thead>
           <tbody>
-            {sortedCiudades.map((c) => (
-              <tr key={c.ciudad}>
-                <td className="font-semibold text-[var(--ink)]">{c.ciudad}</td>
-                <td>{formatNumber(c.totalGuias)}</td>
-                <td>{formatNumber(c.totalFinalizado)}</td>
-                <td className={c.totalNovedad > 0 ? "font-semibold text-[var(--bad)]" : ""}>
-                  {formatNumber(c.totalNovedad)}
-                </td>
-                <td>{formatPercent(c.porcentajeEfectividad)}</td>
-                <td className={c.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
-                  {formatNumber(c.totalPendientes)}
-                </td>
-              </tr>
-            ))}
+            {sortedCiudades.map((c) => {
+              const isExpanded = expandedCities.has(c.ciudad);
+              return (
+                <Fragment key={c.ciudad}>
+                  <tr className="cursor-pointer" onClick={() => toggleCityExpanded(c.ciudad)}>
+                    <td className="font-semibold text-[var(--ink)]">
+                      {isExpanded ? "▾ " : "▸ "}
+                      {c.ciudad}
+                    </td>
+                    <td>{formatNumber(c.totalGuias)}</td>
+                    <td>{formatNumber(c.totalFinalizado)}</td>
+                    <td className={c.totalNovedad > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                      {formatNumber(c.totalNovedad)}
+                    </td>
+                    <td className={`rounded px-1.5 py-0.5 ${effectivenessClass(c.porcentajeEfectividad)}`}>
+                      {formatPercent(c.porcentajeEfectividad)}
+                    </td>
+                    <td className={c.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
+                      {formatNumber(c.totalPendientes)}
+                    </td>
+                  </tr>
+                  {isExpanded && (
+                    <tr>
+                      <td colSpan={6} className="bg-[var(--surface-muted)] p-0">
+                        <table className="data-table w-full">
+                          <thead>
+                            <tr>
+                              <th className="pl-8">Proyecto (en {c.ciudad})</th>
+                              <th>Total</th>
+                              <th>Finalizado</th>
+                              <th>Novedad</th>
+                              <th>% Efectividad</th>
+                              <th>Por revisar</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {c.porProyecto.map((p) => (
+                              <tr key={p.proyectoId}>
+                                <td className="pl-8">{p.proyectoNombre}</td>
+                                <td>{formatNumber(p.totalGuias)}</td>
+                                <td>{formatNumber(p.totalFinalizado)}</td>
+                                <td className={p.totalNovedad > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                                  {formatNumber(p.totalNovedad)}
+                                </td>
+                                <td className={`rounded px-1.5 py-0.5 ${effectivenessClass(p.porcentajeEfectividad)}`}>
+                                  {formatPercent(p.porcentajeEfectividad)}
+                                </td>
+                                <td className={p.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
+                                  {formatNumber(p.totalPendientes)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -31,6 +31,12 @@ export async function POST(req: NextRequest) {
   const name = typeof body.name === "string" ? body.name : "";
   const password = typeof body.password === "string" ? body.password : "";
   const role = body.role === "viewer" ? "viewer" : "admin";
+  const assignedProjectIds = Array.isArray(body.assignedProjectIds)
+    ? body.assignedProjectIds.filter((x: unknown) => typeof x === "string")
+    : [];
+  const assignedCities = Array.isArray(body.assignedCities)
+    ? body.assignedCities.filter((x: unknown) => typeof x === "string")
+    : [];
 
   if (!email.trim() || password.length < 8) {
     return NextResponse.json(
@@ -45,6 +51,8 @@ export async function POST(req: NextRequest) {
       name,
       password,
       role: existing === 0 ? "admin" : role,
+      assignedProjectIds,
+      assignedCities,
     });
     return NextResponse.json({ user });
   } catch (e) {

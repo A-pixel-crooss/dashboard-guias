@@ -48,6 +48,7 @@ export function Sidebar({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [collapsed, setCollapsed] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem("sidebarCollapsed");
@@ -132,18 +133,6 @@ export function Sidebar({
           {collapsed ? "⚠" : "Alertas y gestión"}
         </button>
 
-        <button
-          onClick={() => onSelect("legalizacion")}
-          title="Legalización"
-          className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm font-medium ${
-            activeId === "legalizacion"
-              ? "bg-[var(--accent)] text-white"
-              : "bg-[var(--sidebar-hover)] text-[var(--sidebar-ink)] hover:brightness-125"
-          }`}
-        >
-          {collapsed ? "✓" : "Legalización"}
-        </button>
-
         {!collapsed && (
           <p className="mt-3 mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-[var(--sidebar-muted)]">
             Proyectos
@@ -218,81 +207,92 @@ export function Sidebar({
         )}
       </nav>
 
-      <div className="border-t border-[var(--sidebar-border)] p-3">
+      <div className="relative border-t border-[var(--sidebar-border)] p-3">
+        {settingsOpen && isAdmin && (
+          <div
+            className={`absolute bottom-full z-10 mb-1 overflow-hidden rounded-md border border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] shadow-lg ${
+              collapsed ? "left-full ml-1 w-44" : "left-3 right-3"
+            }`}
+          >
+            <button
+              onClick={() => {
+                onOpenUploads();
+                setSettingsOpen(false);
+              }}
+              className={`block w-full px-3 py-2 text-left text-xs font-medium hover:bg-[var(--sidebar-hover)] ${
+                activeId === "uploads" ? "text-[var(--accent)]" : "text-[var(--sidebar-ink)]"
+              }`}
+            >
+              🗂 Historial de cargas
+            </button>
+            <button
+              onClick={() => {
+                onOpenUsers();
+                setSettingsOpen(false);
+              }}
+              className={`block w-full px-3 py-2 text-left text-xs font-medium hover:bg-[var(--sidebar-hover)] ${
+                activeId === "settings-users" ? "text-[var(--accent)]" : "text-[var(--sidebar-ink)]"
+              }`}
+            >
+              👤 Gestionar usuarios
+            </button>
+          </div>
+        )}
+
         {user && !collapsed && (
-          <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-[var(--sidebar-ink)]">{user.email}</p>
               <p className="text-[11px] text-[var(--sidebar-muted)]">
                 {user.role === "admin" ? "Administrador" : "Visualizador"}
               </p>
             </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {isAdmin && (
+                <button
+                  onClick={() => setSettingsOpen((o) => !o)}
+                  title="Configuración"
+                  className={`rounded border px-2 py-1 text-[11px] ${
+                    settingsOpen || activeId === "uploads" || activeId === "settings-users"
+                      ? "border-[var(--accent)] text-[var(--accent)]"
+                      : "border-[var(--sidebar-border)] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
+                  }`}
+                >
+                  ⚙
+                </button>
+              )}
+              <button
+                onClick={onLogout}
+                className="rounded border border-[var(--sidebar-border)] px-2 py-1 text-[11px] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
+              >
+                Salir
+              </button>
+            </div>
+          </div>
+        )}
+        {user && collapsed && (
+          <div className="flex flex-col gap-1.5">
+            {isAdmin && (
+              <button
+                onClick={() => setSettingsOpen((o) => !o)}
+                title="Configuración"
+                className={`w-full rounded border py-1 text-[11px] ${
+                  settingsOpen || activeId === "uploads" || activeId === "settings-users"
+                    ? "border-[var(--accent)] text-[var(--accent)]"
+                    : "border-[var(--sidebar-border)] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
+                }`}
+              >
+                ⚙
+              </button>
+            )}
             <button
               onClick={onLogout}
-              className="shrink-0 rounded border border-[var(--sidebar-border)] px-2 py-1 text-[11px] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
+              title={`Salir (${user.email})`}
+              className="w-full rounded border border-[var(--sidebar-border)] py-1 text-[11px] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
             >
               Salir
             </button>
           </div>
-        )}
-        {user && collapsed && (
-          <button
-            onClick={onLogout}
-            title={`Salir (${user.email})`}
-            className="mb-2 w-full rounded border border-[var(--sidebar-border)] py-1 text-[11px] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
-          >
-            Salir
-          </button>
-        )}
-        {isAdmin && !collapsed && (
-          <button
-            onClick={onOpenUploads}
-            className={`mb-1.5 w-full rounded-md border px-3 py-1.5 text-xs font-medium ${
-              activeId === "uploads"
-                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                : "border-[var(--sidebar-border)] text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
-            }`}
-          >
-            Historial de cargas
-          </button>
-        )}
-        {isAdmin && collapsed && (
-          <button
-            onClick={onOpenUploads}
-            title="Historial de cargas"
-            className={`mb-1.5 w-full rounded-md border py-1.5 text-xs ${
-              activeId === "uploads"
-                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                : "border-[var(--sidebar-border)] text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
-            }`}
-          >
-            🗂
-          </button>
-        )}
-        {isAdmin && !collapsed && (
-          <button
-            onClick={onOpenUsers}
-            className={`w-full rounded-md border px-3 py-1.5 text-xs font-medium ${
-              activeId === "settings-users"
-                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                : "border-[var(--sidebar-border)] text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
-            }`}
-          >
-            Gestionar usuarios
-          </button>
-        )}
-        {isAdmin && collapsed && (
-          <button
-            onClick={onOpenUsers}
-            title="Gestionar usuarios"
-            className={`w-full rounded-md border py-1.5 text-xs ${
-              activeId === "settings-users"
-                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                : "border-[var(--sidebar-border)] text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
-            }`}
-          >
-            👤
-          </button>
         )}
       </div>
     </aside>
