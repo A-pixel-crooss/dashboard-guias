@@ -9,10 +9,12 @@ import { Sidebar, type CurrentUser } from "./Sidebar";
 import { UsersSettings } from "./UsersSettings";
 import { AlertsView } from "./AlertsView";
 import { AllUploadsView } from "./AllUploadsView";
+import { EncargadosView } from "./EncargadosView";
 
 const SETTINGS_USERS_ID = "settings-users";
 const ALERTS_ID = "alerts";
 const UPLOADS_ID = "uploads";
+const ENCARGADOS_ID = "encargados";
 
 export function Dashboard() {
   const router = useRouter();
@@ -102,12 +104,15 @@ export function Dashboard() {
         onLogout={handleLogout}
         onOpenUsers={() => setActiveId(SETTINGS_USERS_ID)}
         onOpenUploads={() => setActiveId(UPLOADS_ID)}
+        onOpenEncargados={() => setActiveId(ENCARGADOS_ID)}
       />
       <main className="h-screen flex-1 overflow-y-auto p-6">
         {activeId === SETTINGS_USERS_ID ? (
           <UsersSettings />
         ) : activeId === UPLOADS_ID ? (
           <AllUploadsView />
+        ) : activeId === ENCARGADOS_ID ? (
+          <EncargadosView />
         ) : activeId === ALERTS_ID ? (
           <AlertsView />
         ) : activeId === "unified" ? (

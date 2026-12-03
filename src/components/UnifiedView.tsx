@@ -7,14 +7,7 @@ import { ReportStats } from "./ReportStats";
 import { DateFilterBar } from "./DateFilterBar";
 import { ALL_DATE_FILTER, dateFilterToSearchParams, type DateFilterValue } from "@/lib/dateFilter";
 import { formatNumber, formatPercent } from "@/lib/format";
-
-/** Escala de color por tramos (no un gradiente continuo) para el % de efectividad: reutiliza
- * los mismos tonos de estado good/warn/bad que ya usa el resto de la app. */
-function effectivenessClass(pct: number): string {
-  if (pct >= 95) return "font-semibold text-[var(--good)] bg-[var(--good-bg)]";
-  if (pct >= 80) return "font-semibold text-[var(--warn)] bg-[var(--warn-bg)]";
-  return "font-semibold text-[var(--bad)] bg-[var(--bad-bg)]";
-}
+import { effectivenessClass } from "@/lib/tone";
 
 type SortKey = keyof Pick<
   ProjectSummary,

@@ -31,6 +31,7 @@ export function Sidebar({
   onLogout,
   onOpenUsers,
   onOpenUploads,
+  onOpenEncargados,
 }: {
   projects: ProjectMeta[];
   activeId: string;
@@ -43,6 +44,7 @@ export function Sidebar({
   onLogout: () => void;
   onOpenUsers: () => void;
   onOpenUploads: () => void;
+  onOpenEncargados: () => void;
 }) {
   const isAdmin = user?.role === "admin";
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -227,6 +229,17 @@ export function Sidebar({
             </button>
             <button
               onClick={() => {
+                onOpenEncargados();
+                setSettingsOpen(false);
+              }}
+              className={`block w-full px-3 py-2 text-left text-xs font-medium hover:bg-[var(--sidebar-hover)] ${
+                activeId === "encargados" ? "text-[var(--accent)]" : "text-[var(--sidebar-ink)]"
+              }`}
+            >
+              📋 Seguimiento por encargado
+            </button>
+            <button
+              onClick={() => {
                 onOpenUsers();
                 setSettingsOpen(false);
               }}
@@ -253,7 +266,7 @@ export function Sidebar({
                   onClick={() => setSettingsOpen((o) => !o)}
                   title="Configuración"
                   className={`rounded border px-2 py-1 text-[11px] ${
-                    settingsOpen || activeId === "uploads" || activeId === "settings-users"
+                    settingsOpen || activeId === "uploads" || activeId === "settings-users" || activeId === "encargados"
                       ? "border-[var(--accent)] text-[var(--accent)]"
                       : "border-[var(--sidebar-border)] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
                   }`}
@@ -277,7 +290,7 @@ export function Sidebar({
                 onClick={() => setSettingsOpen((o) => !o)}
                 title="Configuración"
                 className={`w-full rounded border py-1 text-[11px] ${
-                  settingsOpen || activeId === "uploads" || activeId === "settings-users"
+                  settingsOpen || activeId === "uploads" || activeId === "settings-users" || activeId === "encargados"
                     ? "border-[var(--accent)] text-[var(--accent)]"
                     : "border-[var(--sidebar-border)] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
                 }`}
