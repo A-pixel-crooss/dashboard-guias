@@ -15,6 +15,10 @@ export interface GuiaRecord {
   legalizado?: boolean;
   /** Fecha de legalización (ISO, solo día) cuando legalizado=true. */
   fechaLegalizacion?: string | null;
+  /** Historial de estados previos al definitivo (columnas "estado 1".."estado 4"), en orden, sin vacíos. */
+  estadosHistorial?: string[];
+  /** Columna "Cantidad estados": cuántos estados distintos registró la guía (duplicados/revisiones). */
+  cantidadEstados?: number;
 }
 
 export interface ProjectMeta {
@@ -56,6 +60,8 @@ export interface ProjectReport {
   totalAbiertasMas2Dias: number;
   porcentajeFinalizado: number;
   byEstado: StatusCount[];
+  /** Distribución de guías por "Cantidad estados" (1, 2, 3…) — más de 1 indica revisión/duplicado. */
+  porCantidadEstados: StatusCount[];
   finalizadoPorNovedad: NovedadCount[];
   pendientes: (GuiaRecord & { proyecto?: string; proyectoId?: string })[];
   abiertasMas2Dias: AgingGuia[];
@@ -74,6 +80,17 @@ export interface ProjectSummary {
   porcentajeFinalizado: number;
 }
 
+export interface CityStat {
+  ciudad: string;
+  totalGuias: number;
+  totalFinalizado: number;
+  porcentajeFinalizado: number;
+  /** Guías con una novedad relevante (excluye "Sin novedad" y entregas sin problema). */
+  totalNovedades: number;
+}
+
 export interface UnifiedReport extends ProjectReport {
   porProyecto: ProjectSummary[];
+  /** Unificación por ciudad — cada ciudad tiene un encargado, sirve para ver efectividad/novedades por encargado. */
+  porCiudad: CityStat[];
 }

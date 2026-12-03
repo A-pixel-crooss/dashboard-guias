@@ -72,6 +72,18 @@ function buildRecord(
   const estado = get(columns.estado);
   if (!guia || !estado) return null;
 
+  const estadosHistorial = [columns.estado1, columns.estado2, columns.estado3, columns.estado4]
+    .map((col) => get(col))
+    .filter((v): v is string => !!v);
+
+  const cantidadEstadosRaw = columns.cantidadEstados ? get(columns.cantidadEstados) : "";
+  const cantidadEstadosParsed = cantidadEstadosRaw ? Number(cantidadEstadosRaw) : NaN;
+  const cantidadEstados = columns.cantidadEstados
+    ? Number.isFinite(cantidadEstadosParsed)
+      ? cantidadEstadosParsed
+      : estadosHistorial.length
+    : undefined;
+
   return {
     guia,
     estado,
@@ -85,6 +97,8 @@ function buildRecord(
     fechaAsignacion: getDate(columns.fechaAsignacion),
     legalizado: columns.legalizado ? normalizeLower(get(columns.legalizado)) === "si" : undefined,
     fechaLegalizacion: columns.fechaLegalizacion ? getDate(columns.fechaLegalizacion) : undefined,
+    estadosHistorial: estadosHistorial.length > 0 ? estadosHistorial : undefined,
+    cantidadEstados,
   };
 }
 

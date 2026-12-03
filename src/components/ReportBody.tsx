@@ -79,6 +79,14 @@ export function ReportBody({
         <DailyChart data={report.picoPorDia} />
       </div>
 
+      <div className="panel p-4">
+        <h3 className="panel-title">Guías por cantidad de estados registrados</h3>
+        <p className="panel-sub mb-2">
+          1 = sin revisiones. Más de 1 suele indicar duplicados/reprocesos (ver columna &quot;Cantidad estados&quot; en la tabla).
+        </p>
+        <EstadoChart data={report.porCantidadEstados} />
+      </div>
+
       <GuiasTable
         title="Guías en estado diferente a Finalizado"
         rows={report.pendientes}
@@ -86,15 +94,6 @@ export function ReportBody({
         showProyecto={showProyecto}
         projectId={projectId}
         emptyMessage="Todas las guías están Finalizadas."
-      />
-
-      <GuiasTable
-        title="Guías abiertas hace más de 2 días (sin Finalizar)"
-        rows={report.abiertasMas2Dias}
-        exportFilename={`${filePrefix}_abiertas_2dias`}
-        showProyecto={showProyecto}
-        projectId={projectId}
-        emptyMessage="No hay guías abiertas con más de 2 días."
       />
 
       {projectId && <MonthlySummary projectId={projectId} pendientes={report.pendientes} />}

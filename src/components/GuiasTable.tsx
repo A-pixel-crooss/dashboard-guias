@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { AgingGuia, GuiaRecord } from "@/lib/types";
 import { formatDateTime, formatDateOnly } from "@/lib/format";
 import { downloadCsv } from "@/lib/exportCsv";
@@ -45,7 +45,8 @@ type SortKey =
   | "fechaCreacion"
   | "fechaAsignacion"
   | "diasAbierta"
-  | "legalizado";
+  | "legalizado"
+  | "cantidadEstados";
 
 const PAGE_STEP = 100;
 const MAX_HEIGHT = 440;
@@ -80,6 +81,16 @@ export function GuiasTable({
   const [commentsByGuia, setCommentsByGuia] = useState<Record<string, CommentItem[]>>({});
   const [legalizacionByKey, setLegalizacionByKey] = useState<Record<string, string | null>>({});
   const [coveredProjectIds, setCoveredProjectIds] = useState<Set<string>>(new Set());
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+
+  function toggleExpanded(key: string) {
+    setExpandedRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia la ventana visible al cambiar filtros/orden
@@ -195,6 +206,11 @@ export function GuiasTable({
           const bv = legalizadoFor(b) ? 1 : 0;
           return (av - bv) * dir;
         }
+        case "cantidadEstados": {
+          const av = a.cantidadEstados ?? -Infinity;
+          const bv = b.cantidadEstados ?? -Infinity;
+          return (av - bv) * dir;
+        }
         default: {
           const key = sortKey as "guia" | "estado" | "cliente" | "ciudad" | "placa";
           return (a[key] ?? "").localeCompare(b[key] ?? "") * dir;
@@ -257,6 +273,8 @@ export function GuiasTable({
         "Fecha creación": formatDateTime(r.fechaCreacion ?? r.fecha),
         "Fecha asignación": formatDateTime(r.fechaAsignacion),
         "Días abierta": diasAbiertaFor(r) ?? "",
+        "Cantidad estados": r.cantidadEstados ?? "",
+        "Estados previos": (r.estadosHistorial ?? []).join(" > "),
         ...(hasLegalizadoData
           ? {
               Legalizado:
@@ -389,6 +407,9 @@ export function GuiasTable({
                   <th className="sortable-th" onClick={() => toggleSort("estado")}>
                     Estado{sortIndicator("estado")}
                   </th>
+                  <th className="sortable-th" onClick={() => toggleSort("cantidadEstados")} title="Clic en el número de una fila para ver los estados previos">
+                    Cantidad estados{sortIndicator("cantidadEstados")}
+                  </th>
                   <th>Novedad</th>
                   <th className="sortable-th" onClick={() => toggleSort("cliente")}>
                     Cliente{sortIndicator("cliente")}
@@ -430,10 +451,29 @@ export function GuiasTable({
                   const fechaLeg = fechaLegalizacionFor(r);
                   const rowTint =
                     legalizado === undefined ? "" : legalizado ? "bg-[var(--good-bg)]" : "bg-[var(--bad-bg)]";
+                  const rowKey = `${r.guia}-${idx}`;
+                  const historial = r.estadosHistorial ?? [];
+                  const isExpanded = expandedRows.has(rowKey);
                   return (
-                    <tr key={`${r.guia}-${idx}`} className={rowTint}>
+                    <Fragment key={rowKey}>
+                    <tr className={rowTint}>
                       <td className="font-mono text-xs">{r.guia}</td>
                       <td>{canonicalEstado(r.estado)}</td>
+                      <td>
+                        {r.cantidadEstados != null ? (
+                          <button
+                            onClick={() => toggleExpanded(rowKey)}
+                            disabled={historial.length === 0}
+                            title={historial.length > 0 ? "Ver los estados previos de esta guía" : undefined}
+                            className={`pill ${r.cantidadEstados > 1 ? "pill-warn" : "pill-good"} ${historial.length === 0 ? "cursor-default" : ""}`}
+                          >
+                            {r.cantidadEstados}
+                            {historial.length > 0 ? (isExpanded ? " ▲" : " ▼") : ""}
+                          </button>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td>{r.novedad}</td>
                       <td>{r.cliente || "—"}</td>
                       <td>{r.ciudad || "—"}</td>
@@ -470,6 +510,14 @@ export function GuiasTable({
                         )}
                       </td>
                     </tr>
+                    {isExpanded && historial.length > 0 && (
+                      <tr className="bg-[var(--surface-muted)]">
+                        <td colSpan={100} className="text-xs text-[var(--ink-soft)]">
+                          Estados previos (en orden): {historial.join(" → ")} → <strong>{canonicalEstado(r.estado)}</strong> (definitivo)
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>

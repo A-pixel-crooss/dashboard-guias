@@ -12,6 +12,13 @@ export interface ColumnMap {
   legalizado?: string;
   /** Columna "Fecha de legalización" cuando el archivo trae el dato embebido. */
   fechaLegalizacion?: string;
+  /** Columnas "estado 1".."estado 4": historial de estados previos al definitivo (duplicados/revisiones). */
+  estado1?: string;
+  estado2?: string;
+  estado3?: string;
+  estado4?: string;
+  /** Columna "Cantidad estados": cuántos estados distintos registró la guía. */
+  cantidadEstados?: string;
 }
 
 export interface SubProjectFilter {
@@ -51,9 +58,19 @@ export const UNIFIED_COLUMNS: ColumnMap = {
   fechaAsignacion: "Fecha asignado",
   legalizado: "Se leaglizo?", // idem, typo original
   fechaLegalizacion: "Fecha de legalización",
+  estado1: "estado 1",
+  estado2: "estado 2",
+  estado3: "estado 3",
+  estado4: "estado 4",
+  cantidadEstados: "Cantidad estados",
 };
 
-export const UNIFIED_COMPLETED_VALUES = ["finalizado", "entregado"];
+/**
+ * Estados que ya cerraron el servicio y no necesitan más revisión (indicación del usuario):
+ * Finalizado, Cancelado, Entregado, Fallido, Devolución. El resto (No asignado, En Bodega,
+ * Aceptado, Llegada, Asignado, Pendiente, Investigación, Bodega No Entrega) sigue abierto.
+ */
+export const UNIFIED_COMPLETED_VALUES = ["finalizado", "cancelado", "entregado", "fallido", "devolucion"];
 
 export const PROJECT_PROFILES: ProjectProfile[] = [
   {

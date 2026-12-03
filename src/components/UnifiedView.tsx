@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { ProjectSummary, UnifiedReport } from "@/lib/types";
+import type { CityStat, ProjectSummary, UnifiedReport } from "@/lib/types";
 import { ReportBody } from "./ReportBody";
 import { DateFilterBar } from "./DateFilterBar";
 import { ALL_DATE_FILTER, dateFilterToSearchParams, type DateFilterValue } from "@/lib/dateFilter";
@@ -12,12 +12,19 @@ type SortKey = keyof Pick<
   "name" | "totalGuias" | "totalFinalizado" | "porcentajeFinalizado" | "totalPendientes" | "totalAbiertasMas2Dias"
 >;
 
+type CitySortKey = keyof Pick<
+  CityStat,
+  "ciudad" | "totalGuias" | "totalFinalizado" | "porcentajeFinalizado" | "totalNovedades"
+>;
+
 export function UnifiedView({ refreshKey }: { refreshKey: number }) {
   const [report, setReport] = useState<UnifiedReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>("totalGuias");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [citySortKey, setCitySortKey] = useState<CitySortKey>("totalGuias");
+  const [citySortDir, setCitySortDir] = useState<"asc" | "desc">("desc");
 
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATE_FILTER);
   const [filteredProyectos, setFilteredProyectos] = useState<ProjectSummary[] | null>(null);
@@ -99,6 +106,31 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
     return copy;
   }, [report, filteredProyectos, sortKey, sortDir]);
 
+  function toggleCitySort(key: CitySortKey) {
+    if (citySortKey === key) {
+      setCitySortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setCitySortKey(key);
+      setCitySortDir(key === "ciudad" ? "asc" : "desc");
+    }
+  }
+
+  function citySortIndicator(key: CitySortKey) {
+    if (citySortKey !== key) return "";
+    return citySortDir === "asc" ? " ▲" : " ▼";
+  }
+
+  const sortedCiudades = useMemo(() => {
+    const base = report?.porCiudad ?? [];
+    const copy = [...base];
+    const dir = citySortDir === "asc" ? 1 : -1;
+    copy.sort((a, b) => {
+      if (citySortKey === "ciudad") return a.ciudad.localeCompare(b.ciudad) * dir;
+      return (a[citySortKey] - b[citySortKey]) * dir;
+    });
+    return copy;
+  }, [report, citySortKey, citySortDir]);
+
   if (loading && !report) {
     return <p className="py-10 text-center text-sm text-[var(--muted)]">Cargando…</p>;
   }
@@ -155,6 +187,47 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                 <td>{formatNumber(p.totalPendientes)}</td>
                 <td className={p.totalAbiertasMas2Dias > 0 ? "font-semibold text-[var(--bad)]" : ""}>
                   {formatNumber(p.totalAbiertasMas2Dias)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="panel space-y-3 overflow-x-auto p-4">
+        <h3 className="panel-title">Unificación por ciudad</h3>
+        <p className="panel-sub">
+          Cada ciudad tiene un encargado — úsala para comparar efectividad y cantidad de novedades entre ellos.
+        </p>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th className="sortable-th" onClick={() => toggleCitySort("ciudad")}>
+                Ciudad{citySortIndicator("ciudad")}
+              </th>
+              <th className="sortable-th" onClick={() => toggleCitySort("totalGuias")}>
+                Total{citySortIndicator("totalGuias")}
+              </th>
+              <th className="sortable-th" onClick={() => toggleCitySort("totalFinalizado")}>
+                Cerradas{citySortIndicator("totalFinalizado")}
+              </th>
+              <th className="sortable-th" onClick={() => toggleCitySort("porcentajeFinalizado")}>
+                % Efectividad{citySortIndicator("porcentajeFinalizado")}
+              </th>
+              <th className="sortable-th" onClick={() => toggleCitySort("totalNovedades")}>
+                Novedades{citySortIndicator("totalNovedades")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {sortedCiudades.map((c) => (
+              <tr key={c.ciudad}>
+                <td className="font-semibold text-[var(--ink)]">{c.ciudad}</td>
+                <td>{formatNumber(c.totalGuias)}</td>
+                <td>{formatNumber(c.totalFinalizado)}</td>
+                <td>{formatPercent(c.porcentajeFinalizado)}</td>
+                <td className={c.totalNovedades > 0 ? "font-semibold text-[var(--warn)]" : ""}>
+                  {formatNumber(c.totalNovedades)}
                 </td>
               </tr>
             ))}

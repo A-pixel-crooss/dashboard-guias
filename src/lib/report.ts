@@ -1,5 +1,6 @@
 import type {
   AgingGuia,
+  CityStat,
   DailyCount,
   GuiaRecord,
   NovedadCount,
@@ -54,6 +55,14 @@ export function computeReport(
     .map(([estado, count]) => ({ estado, count }))
     .sort((a, b) => b.count - a.count);
 
+  const cantidadEstadosMap = countBy(
+    records.filter((r) => typeof r.cantidadEstados === "number"),
+    (r) => String(r.cantidadEstados)
+  );
+  const porCantidadEstados: StatusCount[] = Array.from(cantidadEstadosMap.entries())
+    .map(([estado, count]) => ({ estado, count }))
+    .sort((a, b) => Number(a.estado) - Number(b.estado));
+
   const novedadMap = countBy(
     finalizados.filter((r) => !NOVEDAD_EXCLUIDA_DE_GRAFICA.has(normalizeLower(r.novedad))),
     (r) => r.novedad.trim()
@@ -94,6 +103,7 @@ export function computeReport(
     totalAbiertasMas2Dias: abiertasMas2Dias.length,
     porcentajeFinalizado: totalGuias > 0 ? (finalizados.length / totalGuias) * 100 : 0,
     byEstado,
+    porCantidadEstados,
     finalizadoPorNovedad,
     pendientes,
     abiertasMas2Dias,
@@ -101,6 +111,28 @@ export function computeReport(
     diaPico,
     generadoEn: now.toISOString(),
   };
+}
+
+/** Unificación por ciudad: cada ciudad tiene un encargado, esto permite comparar efectividad/novedades entre ellos. */
+function computeByCiudad(records: GuiaRecord[]): CityStat[] {
+  const map = new Map<string, { total: number; finalizado: number; novedades: number }>();
+  for (const r of records) {
+    const key = r.ciudad?.trim() || "Sin ciudad";
+    const entry = map.get(key) ?? { total: 0, finalizado: 0, novedades: 0 };
+    entry.total++;
+    if (r.completado) entry.finalizado++;
+    if (!NOVEDAD_EXCLUIDA_DE_GRAFICA.has(normalizeLower(r.novedad))) entry.novedades++;
+    map.set(key, entry);
+  }
+  return Array.from(map.entries())
+    .map(([ciudad, v]) => ({
+      ciudad,
+      totalGuias: v.total,
+      totalFinalizado: v.finalizado,
+      porcentajeFinalizado: v.total > 0 ? (v.finalizado / v.total) * 100 : 0,
+      totalNovedades: v.novedades,
+    }))
+    .sort((a, b) => b.totalGuias - a.totalGuias);
 }
 
 export function computeUnifiedReport(
@@ -125,5 +157,7 @@ export function computeUnifiedReport(
     };
   });
 
-  return { ...base, porProyecto };
+  const porCiudad = computeByCiudad(allRecords);
+
+  return { ...base, porProyecto, porCiudad };
 }
