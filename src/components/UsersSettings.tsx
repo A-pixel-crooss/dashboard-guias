@@ -9,21 +9,29 @@ function CheckboxList({
   selected,
   onToggle,
   emptyMessage,
+  columnsClassName = "grid-cols-2 sm:grid-cols-3",
+  maxHeightClassName = "max-h-36",
 }: {
   options: { id: string; label: string }[];
   selected: string[];
   onToggle: (id: string) => void;
   emptyMessage: string;
+  columnsClassName?: string;
+  maxHeightClassName?: string;
 }) {
   if (options.length === 0) {
     return <p className="text-xs text-[var(--muted)]">{emptyMessage}</p>;
   }
   return (
-    <div className="grid max-h-36 grid-cols-2 gap-1 overflow-y-auto rounded-md border border-[var(--border-strong)] bg-[var(--surface-muted)] p-2 sm:grid-cols-3">
+    <div
+      className={`grid ${maxHeightClassName} ${columnsClassName} gap-1.5 overflow-y-auto rounded-md border border-[var(--border-strong)] bg-[var(--surface-muted)] p-2`}
+    >
       {options.map((o) => (
         <label key={o.id} className="flex items-center gap-1.5 text-xs text-[var(--ink-soft)]">
           <input type="checkbox" checked={selected.includes(o.id)} onChange={() => onToggle(o.id)} />
-          <span className="truncate">{o.label}</span>
+          <span className="truncate" title={o.label}>
+            {o.label}
+          </span>
         </label>
       ))}
     </div>
@@ -32,6 +40,110 @@ function CheckboxList({
 
 function toggleInList(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+}
+
+interface EditModalProps {
+  user: PublicUser;
+  projectOptions: { id: string; label: string }[];
+  cityOptions: { id: string; label: string }[];
+  onClose: () => void;
+  onSave: (patch: Record<string, unknown>) => Promise<boolean>;
+}
+
+function EditUserModal({ user, projectOptions, cityOptions, onClose, onSave }: EditModalProps) {
+  const [name, setName] = useState(user.name);
+  const [email, setEmail] = useState(user.email);
+  const [projectIds, setProjectIds] = useState<string[]>(user.assignedProjectIds ?? []);
+  const [cityIds, setCityIds] = useState<string[]>(user.assignedCities ?? []);
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      const ok = await onSave({
+        name,
+        email,
+        assignedProjectIds: projectIds,
+        assignedCities: cityIds,
+      });
+      if (ok) onClose();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-lg">
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3">
+          <h2 className="panel-title">Editar usuario</h2>
+          <button onClick={onClose} className="text-[var(--muted)] hover:text-[var(--ink)]">
+            ✕
+          </button>
+        </div>
+        <div className="space-y-4 p-5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <p className="label-xs mb-1">Nombre</p>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-muted)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+            <div>
+              <p className="label-xs mb-1">Correo</p>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-muted)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <p className="label-xs mb-1">Proyectos a cargo</p>
+            <CheckboxList
+              options={projectOptions}
+              selected={projectIds}
+              onToggle={(id) => setProjectIds((prev) => toggleInList(prev, id))}
+              emptyMessage="Sin proyectos todavía."
+              columnsClassName="grid-cols-2 sm:grid-cols-3"
+              maxHeightClassName="max-h-48"
+            />
+          </div>
+
+          <div>
+            <p className="label-xs mb-1">Ciudades a cargo</p>
+            <CheckboxList
+              options={cityOptions}
+              selected={cityIds}
+              onToggle={(id) => setCityIds((prev) => toggleInList(prev, id))}
+              emptyMessage="Sin ciudades todavía (sube datos primero)."
+              columnsClassName="grid-cols-2 sm:grid-cols-3"
+              maxHeightClassName="max-h-48"
+            />
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 border-t border-[var(--border)] px-5 py-3">
+          <button
+            onClick={onClose}
+            className="rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-sm text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60"
+          >
+            {saving ? "Guardando…" : "Guardar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function UsersSettings() {
@@ -50,11 +162,7 @@ export function UsersSettings() {
   const [newCities, setNewCities] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
 
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editEmail, setEditEmail] = useState("");
-  const [editProjectIds, setEditProjectIds] = useState<string[]>([]);
-  const [editCities, setEditCities] = useState<string[]>([]);
+  const [editingUser, setEditingUser] = useState<PublicUser | null>(null);
 
   async function load() {
     setLoading(true);
@@ -172,25 +280,6 @@ export function UsersSettings() {
     if (ok) alert("Contraseña actualizada.");
   }
 
-  function startEdit(u: PublicUser) {
-    setEditingId(u.id);
-    setEditName(u.name);
-    setEditEmail(u.email);
-    setEditProjectIds(u.assignedProjectIds ?? []);
-    setEditCities(u.assignedCities ?? []);
-  }
-
-  async function saveEdit() {
-    if (!editingId) return;
-    const ok = await patchUser(editingId, {
-      name: editName,
-      email: editEmail,
-      assignedProjectIds: editProjectIds,
-      assignedCities: editCities,
-    });
-    if (ok) setEditingId(null);
-  }
-
   function labelsFor(ids: string[] | undefined, options: { id: string; label: string }[]): string {
     if (!ids || ids.length === 0) return "—";
     const byId = new Map(options.map((o) => [o.id, o.label]));
@@ -298,32 +387,12 @@ export function UsersSettings() {
           <tbody>
             {users.map((u) => {
               const isActive = u.active ?? true;
-              const isEditing = editingId === u.id;
               return (
                 <tr key={u.id}>
                   <td>
-                    {isEditing ? (
-                      <input
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1 text-sm outline-none focus:border-[var(--accent)]"
-                      />
-                    ) : (
-                      <span className="font-medium text-[var(--ink)]">{u.name}</span>
-                    )}
+                    <span className="font-medium text-[var(--ink)]">{u.name}</span>
                   </td>
-                  <td>
-                    {isEditing ? (
-                      <input
-                        type="email"
-                        value={editEmail}
-                        onChange={(e) => setEditEmail(e.target.value)}
-                        className="w-full rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1 text-sm outline-none focus:border-[var(--accent)]"
-                      />
-                    ) : (
-                      u.email
-                    )}
-                  </td>
+                  <td>{u.email}</td>
                   <td>
                     <select
                       value={u.role}
@@ -334,29 +403,11 @@ export function UsersSettings() {
                       <option value="admin">Administrador</option>
                     </select>
                   </td>
-                  <td className="max-w-[180px]">
-                    {isEditing ? (
-                      <CheckboxList
-                        options={projectOptions}
-                        selected={editProjectIds}
-                        onToggle={(id) => setEditProjectIds((prev) => toggleInList(prev, id))}
-                        emptyMessage="Sin proyectos."
-                      />
-                    ) : (
-                      <span className="text-xs text-[var(--ink-soft)]">{labelsFor(u.assignedProjectIds, projectOptions)}</span>
-                    )}
+                  <td className="max-w-[180px] truncate" title={labelsFor(u.assignedProjectIds, projectOptions)}>
+                    <span className="text-xs text-[var(--ink-soft)]">{labelsFor(u.assignedProjectIds, projectOptions)}</span>
                   </td>
-                  <td className="max-w-[180px]">
-                    {isEditing ? (
-                      <CheckboxList
-                        options={cityOptions}
-                        selected={editCities}
-                        onToggle={(id) => setEditCities((prev) => toggleInList(prev, id))}
-                        emptyMessage="Sin ciudades."
-                      />
-                    ) : (
-                      <span className="text-xs text-[var(--ink-soft)]">{labelsFor(u.assignedCities, cityOptions)}</span>
-                    )}
+                  <td className="max-w-[160px] truncate" title={labelsFor(u.assignedCities, cityOptions)}>
+                    <span className="text-xs text-[var(--ink-soft)]">{labelsFor(u.assignedCities, cityOptions)}</span>
                   </td>
                   <td>
                     <span className={isActive ? "pill pill-good" : "pill pill-bad"}>
@@ -368,53 +419,34 @@ export function UsersSettings() {
                   </td>
                   <td>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {isEditing ? (
-                        <>
-                          <button
-                            onClick={saveEdit}
-                            className="rounded border border-[var(--good)] px-2 py-1 text-xs text-[var(--good)] hover:bg-[var(--good-bg)]"
-                          >
-                            Guardar
-                          </button>
-                          <button
-                            onClick={() => setEditingId(null)}
-                            className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
-                          >
-                            Cancelar
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => startEdit(u)}
-                            className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
-                          >
-                            Editar
-                          </button>
-                          <button
-                            onClick={() => handleResetPassword(u.id, u.email)}
-                            className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
-                          >
-                            Restablecer contraseña
-                          </button>
-                          <button
-                            onClick={() => handleToggleActive(u)}
-                            className={
-                              isActive
-                                ? "rounded border border-[var(--warn)] px-2 py-1 text-xs text-[var(--warn)] hover:bg-[var(--warn-bg)]"
-                                : "rounded border border-[var(--good)] px-2 py-1 text-xs text-[var(--good)] hover:bg-[var(--good-bg)]"
-                            }
-                          >
-                            {isActive ? "Inactivar" : "Reactivar"}
-                          </button>
-                          <button
-                            onClick={() => handleDelete(u.id)}
-                            className="rounded border border-[var(--bad)] px-2 py-1 text-xs text-[var(--bad)] hover:bg-[var(--bad-bg)]"
-                          >
-                            Eliminar
-                          </button>
-                        </>
-                      )}
+                      <button
+                        onClick={() => setEditingUser(u)}
+                        className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        onClick={() => handleResetPassword(u.id, u.email)}
+                        className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
+                      >
+                        Restablecer contraseña
+                      </button>
+                      <button
+                        onClick={() => handleToggleActive(u)}
+                        className={
+                          isActive
+                            ? "rounded border border-[var(--warn)] px-2 py-1 text-xs text-[var(--warn)] hover:bg-[var(--warn-bg)]"
+                            : "rounded border border-[var(--good)] px-2 py-1 text-xs text-[var(--good)] hover:bg-[var(--good-bg)]"
+                        }
+                      >
+                        {isActive ? "Inactivar" : "Reactivar"}
+                      </button>
+                      <button
+                        onClick={() => handleDelete(u.id)}
+                        className="rounded border border-[var(--bad)] px-2 py-1 text-xs text-[var(--bad)] hover:bg-[var(--bad-bg)]"
+                      >
+                        Eliminar
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -423,6 +455,16 @@ export function UsersSettings() {
           </tbody>
         </table>
       </div>
+
+      {editingUser && (
+        <EditUserModal
+          user={editingUser}
+          projectOptions={projectOptions}
+          cityOptions={cityOptions}
+          onClose={() => setEditingUser(null)}
+          onSave={(patch) => patchUser(editingUser.id, patch)}
+        />
+      )}
     </div>
   );
 }
