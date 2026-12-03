@@ -19,7 +19,7 @@ export async function GET(
   }
 
   const scope = await getCurrentScope();
-  if (scope && !canAccessProject(scope, id) && scope.cities.size === 0) {
+  if (scope && !canAccessProject(scope, id)) {
     return NextResponse.json({ error: "No tienes acceso a este proyecto" }, { status: 403 });
   }
 

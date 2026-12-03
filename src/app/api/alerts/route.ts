@@ -14,7 +14,9 @@ export async function GET() {
   const scope = await getCurrentScope();
   const allProjects = await listProjects();
   const projects = scope
-    ? allProjects.filter((p) => scope.projectIds.has(p.id) || scope.cities.size > 0)
+    ? allProjects.filter(
+        (p) => scope.projectIds.has(p.id) || (scope.projectIds.size === 0 && scope.cities.size > 0)
+      )
     : allProjects;
 
   const perProject = await Promise.all(

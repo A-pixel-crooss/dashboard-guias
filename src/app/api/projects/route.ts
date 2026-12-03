@@ -13,11 +13,12 @@ export async function GET() {
   const scope = await getCurrentScope();
   if (!scope) return NextResponse.json({ projects });
 
-  // Sin restricción directa de proyecto, igual se deja entrar a un proyecto si tiene
-  // alguna guía en una de las ciudades asignadas (aunque no sea acceso completo).
+  // Si tiene proyectos fijos asignados, SOLO esos (la ciudad filtra adentro, no expande a
+  // otros proyectos). Sin proyectos fijos, un proyecto se asoma si tiene guías en su ciudad.
   const visible = await Promise.all(
     projects.map(async (p) => {
       if (scope.projectIds.has(p.id)) return true;
+      if (scope.projectIds.size > 0) return false;
       if (scope.cities.size === 0) return false;
       const records = (await readJson<GuiaRecord[]>(PATHS.projectData(p.id))) ?? [];
       return records.some((r) => scope.cities.has(r.ciudad?.trim() ?? ""));

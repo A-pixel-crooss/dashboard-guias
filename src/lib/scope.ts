@@ -3,10 +3,14 @@ import { findUserById } from "./users";
 import type { GuiaRecord } from "./types";
 
 export interface UserScope {
-  /** Proyectos asignados explícitamente: acceso completo (todas sus ciudades). */
+  /** Proyectos asignados explícitamente. Si no está vacío, el usuario SOLO entra a estos
+   *  proyectos — ya no se expande a otros proyectos por ciudad (ver filterRecordsByScope). */
   projectIds: Set<string>;
-  /** Ciudades asignadas: acceso a las guías de esa ciudad en CUALQUIER proyecto, pero no
-   *  al proyecto completo (solo esas filas). */
+  /** Ciudades asignadas.
+   *  - Sin proyectos asignados: acceso a esa ciudad en CUALQUIER proyecto (encargado de ciudad).
+   *  - Con proyectos asignados: filtra DENTRO de esos proyectos a solo esa ciudad (proyecto Y
+   *    ciudad, no proyecto O ciudad) — ej. "True Blue" + "Bogotá" = solo Bogotá dentro de
+   *    True Blue, nada de otros proyectos aunque también tengan guías en Bogotá. */
   cities: Set<string>;
 }
 
@@ -26,15 +30,16 @@ export async function getCurrentScope(): Promise<UserScope | null> {
   return { projectIds, cities };
 }
 
-/** true si el usuario puede entrar a la página completa de este proyecto. */
+/** true si el usuario puede entrar a la página de este proyecto (sea completo o filtrado por ciudad). */
 export function canAccessProject(scope: UserScope | null, projectId: string): boolean {
   if (!scope) return true;
-  return scope.projectIds.has(projectId);
+  if (scope.projectIds.size > 0) return scope.projectIds.has(projectId);
+  // Sin proyectos fijos: solo "encargado de ciudad" entra a cualquier proyecto (se filtra dentro).
+  return scope.cities.size > 0;
 }
 
 /**
- * Filtra las guías de un proyecto según el alcance: completas si el proyecto está
- * asignado directamente; solo las de sus ciudades asignadas si no; ninguna si no aplica.
+ * Filtra las guías de un proyecto según el alcance.
  */
 export function filterRecordsByScope(
   scope: UserScope | null,
@@ -42,7 +47,18 @@ export function filterRecordsByScope(
   records: GuiaRecord[]
 ): GuiaRecord[] {
   if (!scope) return records;
-  if (scope.projectIds.has(projectId)) return records;
-  if (scope.cities.size === 0) return [];
+
+  const tieneProyectoAsignado = scope.projectIds.has(projectId);
+  if (!tieneProyectoAsignado) {
+    // No está en los proyectos fijos. Solo se asoma a este proyecto si NO tiene ningún
+    // proyecto fijo (encargado de ciudad "pura", sin proyecto específico) y la ciudad aplica.
+    if (scope.projectIds.size > 0) return [];
+    if (scope.cities.size === 0) return [];
+    return records.filter((r) => scope.cities.has(r.ciudad?.trim() ?? ""));
+  }
+
+  // Está en los proyectos fijos. Sin ciudad asignada, ve el proyecto completo; con ciudad
+  // asignada, se filtra DENTRO de este proyecto a esa ciudad (proyecto Y ciudad, no O).
+  if (scope.cities.size === 0) return records;
   return records.filter((r) => scope.cities.has(r.ciudad?.trim() ?? ""));
 }
