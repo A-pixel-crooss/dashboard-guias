@@ -9,10 +9,12 @@ import { Sidebar, type CurrentUser } from "./Sidebar";
 import { UsersSettings } from "./UsersSettings";
 import { AlertsView } from "./AlertsView";
 import { LegalizacionView } from "./LegalizacionView";
+import { AllUploadsView } from "./AllUploadsView";
 
 const SETTINGS_USERS_ID = "settings-users";
 const ALERTS_ID = "alerts";
 const LEGALIZACION_ID = "legalizacion";
+const UPLOADS_ID = "uploads";
 
 export function Dashboard() {
   const router = useRouter();
@@ -101,10 +103,13 @@ export function Dashboard() {
         user={user}
         onLogout={handleLogout}
         onOpenUsers={() => setActiveId(SETTINGS_USERS_ID)}
+        onOpenUploads={() => setActiveId(UPLOADS_ID)}
       />
       <main className="h-screen flex-1 overflow-y-auto p-6">
         {activeId === SETTINGS_USERS_ID ? (
           <UsersSettings />
+        ) : activeId === UPLOADS_ID ? (
+          <AllUploadsView />
         ) : activeId === ALERTS_ID ? (
           <AlertsView />
         ) : activeId === LEGALIZACION_ID ? (

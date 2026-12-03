@@ -30,6 +30,7 @@ export function Sidebar({
   user,
   onLogout,
   onOpenUsers,
+  onOpenUploads,
 }: {
   projects: ProjectMeta[];
   activeId: string;
@@ -41,6 +42,7 @@ export function Sidebar({
   user: CurrentUser | null;
   onLogout: () => void;
   onOpenUsers: () => void;
+  onOpenUploads: () => void;
 }) {
   const isAdmin = user?.role === "admin";
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -240,6 +242,31 @@ export function Sidebar({
             className="mb-2 w-full rounded border border-[var(--sidebar-border)] py-1 text-[11px] text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)]"
           >
             Salir
+          </button>
+        )}
+        {isAdmin && !collapsed && (
+          <button
+            onClick={onOpenUploads}
+            className={`mb-1.5 w-full rounded-md border px-3 py-1.5 text-xs font-medium ${
+              activeId === "uploads"
+                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                : "border-[var(--sidebar-border)] text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
+            }`}
+          >
+            Historial de cargas
+          </button>
+        )}
+        {isAdmin && collapsed && (
+          <button
+            onClick={onOpenUploads}
+            title="Historial de cargas"
+            className={`mb-1.5 w-full rounded-md border py-1.5 text-xs ${
+              activeId === "uploads"
+                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                : "border-[var(--sidebar-border)] text-[var(--sidebar-ink)] hover:bg-[var(--sidebar-hover)]"
+            }`}
+          >
+            🗂
           </button>
         )}
         {isAdmin && !collapsed && (
