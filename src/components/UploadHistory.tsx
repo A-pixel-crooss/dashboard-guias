@@ -13,12 +13,33 @@ interface SnapshotMeta {
 export function UploadHistory({ projectId, refreshKey }: { projectId: string; refreshKey: number }) {
   const [snapshots, setSnapshots] = useState<SnapshotMeta[]>([]);
   const [open, setOpen] = useState(false);
+  const [busyDate, setBusyDate] = useState<string | null>(null);
 
-  useEffect(() => {
+  function load() {
     fetch(`/api/projects/${projectId}/snapshots`)
       .then((r) => (r.ok ? r.json() : { snapshots: [] }))
       .then((d) => setSnapshots(d.snapshots ?? []));
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, refreshKey]);
+
+  async function handleDelete(date: string) {
+    if (!confirm(`¿Borrar la carga del ${date}? Esto quita del padrón actual las guías que solo venían de ese día.`)) {
+      return;
+    }
+    setBusyDate(date);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/snapshots?date=${encodeURIComponent(date)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) load();
+    } finally {
+      setBusyDate(null);
+    }
+  }
 
   if (snapshots.length === 0) return null;
 
@@ -45,6 +66,7 @@ export function UploadHistory({ projectId, refreshKey }: { projectId: string; re
                 <th>Guías</th>
                 <th>Archivo</th>
                 <th>Subido el</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -54,6 +76,16 @@ export function UploadHistory({ projectId, refreshKey }: { projectId: string; re
                   <td>{formatNumber(s.rowCount)}</td>
                   <td className="max-w-[220px] truncate">{s.fileName}</td>
                   <td>{formatDateTime(s.uploadedAt)}</td>
+                  <td>
+                    <button
+                      onClick={() => handleDelete(s.date)}
+                      disabled={busyDate === s.date}
+                      title="Borrar esta carga del historial (recalcula el padrón actual sin ella)"
+                      className="rounded border border-[var(--border-strong)] px-2 py-0.5 text-xs text-[var(--bad)] hover:bg-[var(--bad-bg)] disabled:opacity-50"
+                    >
+                      {busyDate === s.date ? "Borrando…" : "Borrar"}
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

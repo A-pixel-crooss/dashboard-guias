@@ -1,4 +1,4 @@
-import { readJson, writeJson, PATHS } from "./storage";
+import { readJson, writeJson, deleteJson, PATHS } from "./storage";
 import type { GuiaRecord } from "./types";
 
 export interface SnapshotMeta {
@@ -87,4 +87,21 @@ function mergeByGuia(base: GuiaRecord[], overrides: GuiaRecord[]): GuiaRecord[] 
   const byGuia = new Map(base.map((r) => [r.guia, r]));
   for (const r of overrides) byGuia.set(r.guia, r);
   return Array.from(byGuia.values());
+}
+
+/**
+ * Borra el snapshot de un día puntual (ej. una carga vieja/de prueba que quedó mezclada
+ * en el historial) y recalcula el padrón "actual" combinando lo que queda. Útil para
+ * sacar datos de otra época que no deberían seguir apareciendo en el padrón combinado.
+ */
+export async function deleteSnapshot(projectId: string, date: string): Promise<{ currentRowCount: number }> {
+  const snapshots = await listSnapshots(projectId);
+  const remaining = snapshots.filter((s) => s.date !== date);
+  await writeJson(PATHS.snapshotIndex(projectId), remaining);
+  await deleteJson(PATHS.snapshotData(projectId, date));
+
+  const merged = remaining.length > 0 ? await computeMergedCurrent(projectId) : [];
+  await writeJson(PATHS.projectData(projectId), merged);
+
+  return { currentRowCount: merged.length };
 }
