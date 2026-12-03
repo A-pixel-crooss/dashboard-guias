@@ -34,6 +34,18 @@ export function referenceDate(r: Pick<GuiaRecord, "fecha" | "fechaCreacion">): s
   return r.fechaCreacion ?? r.fecha;
 }
 
+/** Meses (YYYY-MM) que de verdad tienen guías, para no ofrecer en el filtro meses vacíos. */
+export function computeAvailableMonths(
+  records: Pick<GuiaRecord, "fecha" | "fechaCreacion">[]
+): string[] {
+  const set = new Set<string>();
+  for (const r of records) {
+    const ref = referenceDate(r);
+    if (ref) set.add(ref.slice(0, 7));
+  }
+  return Array.from(set).sort();
+}
+
 function dayKey(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");

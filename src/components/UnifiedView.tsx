@@ -29,6 +29,7 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
 
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATE_FILTER);
   const [filterLoading, setFilterLoading] = useState(false);
+  const [availableMonths, setAvailableMonths] = useState<string[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -42,7 +43,10 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
         return res.json();
       })
       .then((data) => {
-        if (active) setReport(data.report);
+        if (!active) return;
+        setReport(data.report);
+        // Siempre viene calculado sobre el histórico completo, sin importar el filtro activo.
+        setAvailableMonths((data.mesesDisponibles ?? []) as string[]);
       })
       .catch(() => {
         if (active) setError("No se pudo cargar el reporte unificado.");
@@ -132,7 +136,7 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
           <h3 className="panel-title">Comparativa por proyecto</h3>
           {filterLoading && <span className="text-xs text-[var(--muted)]">Actualizando…</span>}
         </div>
-        <DateFilterBar value={dateFilter} onChange={setDateFilter} />
+        <DateFilterBar value={dateFilter} onChange={setDateFilter} availableMonths={availableMonths} />
         <table className="data-table">
           <thead>
             <tr>

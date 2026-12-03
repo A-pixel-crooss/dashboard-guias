@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import type { Readable } from "stream";
-import { PROJECT_PROFILES, type ColumnMap, type ProjectProfile } from "./profiles";
+import { PROJECT_PROFILES, UNIFIED_SHEET, type ColumnMap, type ProjectProfile } from "./profiles";
 import type { GuiaRecord } from "./types";
 import { normalizeLower, normalizeUpper } from "./text";
 
@@ -146,13 +146,9 @@ export async function ingestWorkbook(input: Readable): Promise<IngestSummary> {
     // Los tipos de exceljs no declaran `.name`, aunque existe en tiempo de ejecución.
     const sheetName = (worksheetReader as unknown as { name: string }).name;
     sheetsSeen.push(sheetName);
-    const profiles = profilesBySheet.get(normalizeLower(sheetName));
-    if (!profiles) {
-      sheetsIgnored.push(sheetName);
-      continue;
-    }
 
     let headerIndex: Record<string, number> | null = null;
+    let profiles: ProjectProfile[] | undefined;
 
     for await (const row of worksheetReader) {
       if (row.number === 1) {
@@ -161,9 +157,18 @@ export async function ingestWorkbook(input: Readable): Promise<IngestSummary> {
           const text = cellText(cell.value).trim();
           if (text) headerIndex![text] = colNumber;
         });
+        profiles =
+          profilesBySheet.get(normalizeLower(sheetName)) ??
+          // La pestaña puede venir mal nombrada ("Hoja1", "Sheet1", etc. al exportar);
+          // si de todos modos trae las columnas clave del formato unificado, se procesa
+          // igual como la hoja principal — el nombre de la pestaña no es lo importante.
+          (headerIndex["Guia"] && headerIndex["estado final"]
+            ? profilesBySheet.get(normalizeLower(UNIFIED_SHEET))
+            : undefined);
+        if (!profiles) sheetsIgnored.push(sheetName);
         continue;
       }
-      if (!headerIndex) continue;
+      if (!headerIndex || !profiles) continue;
 
       for (const profile of profiles) {
         if (profile.subProjectFilter) {
