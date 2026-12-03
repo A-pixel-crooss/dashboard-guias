@@ -55,10 +55,15 @@ export interface AgingGuia extends GuiaRecord {
 
 export interface ProjectReport {
   totalGuias: number;
+  /** Cerradas con éxito: Finalizado/Entregado. */
   totalFinalizado: number;
+  /** Cerradas con problema: Cancelado/Fallido/Devolución. */
+  totalNovedad: number;
+  /** Abiertas, por revisar: el resto de estados. */
   totalPendientes: number;
   totalAbiertasMas2Dias: number;
-  porcentajeFinalizado: number;
+  /** Finalizado / (Finalizado + Novedad) — sobre lo ya cerrado, cuánto cerró bien. */
+  porcentajeEfectividad: number;
   byEstado: StatusCount[];
   /** Distribución de guías por "Cantidad estados" (1, 2, 3…) — más de 1 indica revisión/duplicado. */
   porCantidadEstados: StatusCount[];
@@ -75,18 +80,19 @@ export interface ProjectSummary {
   name: string;
   totalGuias: number;
   totalFinalizado: number;
+  totalNovedad: number;
   totalPendientes: number;
   totalAbiertasMas2Dias: number;
-  porcentajeFinalizado: number;
+  porcentajeEfectividad: number;
 }
 
 export interface CityStat {
   ciudad: string;
   totalGuias: number;
   totalFinalizado: number;
-  porcentajeFinalizado: number;
-  /** Guías con una novedad relevante (excluye "Sin novedad" y entregas sin problema). */
-  totalNovedades: number;
+  totalNovedad: number;
+  totalPendientes: number;
+  porcentajeEfectividad: number;
 }
 
 export interface UnifiedReport extends ProjectReport {

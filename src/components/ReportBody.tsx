@@ -2,25 +2,27 @@
 
 import { useState } from "react";
 import type { GuiaRecord, ProjectReport } from "@/lib/types";
-import { StatCard } from "./StatCard";
+import { ReportStats } from "./ReportStats";
 import { EstadoChart } from "./charts/EstadoChart";
 import { DailyChart } from "./charts/DailyChart";
 import { GuiasTable } from "./GuiasTable";
 import { DrilldownModal } from "./DrilldownModal";
 import { MonthlySummary } from "./MonthlySummary";
-import { formatDateShort, formatNumber, formatPercent } from "@/lib/format";
 
 export function ReportBody({
   report,
   showProyecto = false,
   filePrefix,
   projectId,
+  hideStats = false,
 }: {
   report: ProjectReport;
   showProyecto?: boolean;
   filePrefix: string;
   /** Id del proyecto activo (vista individual). En la vista unificada cada fila trae su propio proyectoId. */
   projectId?: string;
+  /** El padre ya muestra los cuadritos (ej. vista General los pone al inicio, antes de las tablas). */
+  hideStats?: boolean;
 }) {
   const [estadoDrill, setEstadoDrill] = useState<{
     estado: string;
@@ -38,32 +40,7 @@ export function ReportBody({
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <StatCard label="Total guías" value={formatNumber(report.totalGuias)} />
-        <StatCard
-          label="Finalizadas"
-          value={formatNumber(report.totalFinalizado)}
-          sublabel={formatPercent(report.porcentajeFinalizado)}
-          tone="good"
-        />
-        <StatCard
-          label="En otro estado"
-          value={formatNumber(report.totalPendientes)}
-          sublabel="Diferente a Finalizado"
-          tone="warn"
-        />
-        <StatCard
-          label="Abiertas +2 días"
-          value={formatNumber(report.totalAbiertasMas2Dias)}
-          sublabel="Sin finalizar, >2 días"
-          tone="bad"
-        />
-        <StatCard
-          label="Pico del período"
-          value={report.diaPico ? formatNumber(report.diaPico.count) : "—"}
-          sublabel={report.diaPico ? formatDateShort(report.diaPico.fecha) : "Sin fechas"}
-        />
-      </div>
+      {!hideStats && <ReportStats report={report} />}
 
       <div className="panel p-4">
         <h3 className="panel-title">Cantidad por estado</h3>

@@ -5,7 +5,7 @@ import type { AgingGuia, GuiaRecord } from "@/lib/types";
 import { formatDateTime, formatDateOnly } from "@/lib/format";
 import { downloadCsv } from "@/lib/exportCsv";
 import { downloadXlsx } from "@/lib/exportXlsx";
-import { canonicalEstado } from "@/lib/estadoNormalize";
+import { canonicalEstado, canonicalNovedad } from "@/lib/estadoNormalize";
 import { CommentsModal } from "./CommentsModal";
 
 type Row =
@@ -71,6 +71,7 @@ export function GuiasTable({
   const [commentTarget, setCommentTarget] = useState<{ projectId: string; guia: string } | null>(null);
   const [search, setSearch] = useState("");
   const [estadoFilter, setEstadoFilter] = useState("");
+  const [novedadFilter, setNovedadFilter] = useState("");
   const [ciudadFilter, setCiudadFilter] = useState("");
   const [legalizadoFilter, setLegalizadoFilter] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -95,7 +96,7 @@ export function GuiasTable({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia la ventana visible al cambiar filtros/orden
     setVisibleCount(PAGE_STEP);
-  }, [search, estadoFilter, ciudadFilter, legalizadoFilter, fromDate, toDate, sortKey, sortDir, rows]);
+  }, [search, estadoFilter, novedadFilter, ciudadFilter, legalizadoFilter, fromDate, toDate, sortKey, sortDir, rows]);
 
   useEffect(() => {
     const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
@@ -155,6 +156,11 @@ export function GuiasTable({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [rows]);
 
+  const novedadesDisponibles = useMemo(() => {
+    const set = new Set(rows.map((r) => canonicalNovedad(r.novedad)).filter(Boolean));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [rows]);
+
   const ciudadesDisponibles = useMemo(() => {
     const set = new Set(rows.map((r) => r.ciudad?.trim()).filter((c): c is string => !!c));
     return Array.from(set).sort((a, b) => a.localeCompare(b));
@@ -169,6 +175,7 @@ export function GuiasTable({
     const term = search.trim().toLowerCase();
     return rows.filter((r) => {
       if (estadoFilter && canonicalEstado(r.estado) !== estadoFilter) return false;
+      if (novedadFilter && canonicalNovedad(r.novedad) !== novedadFilter) return false;
       if (ciudadFilter && r.ciudad?.trim() !== ciudadFilter) return false;
       if (legalizadoFilter === "si" && !legalizadoFor(r)) return false;
       if (legalizadoFilter === "no" && legalizadoFor(r) !== false) return false;
@@ -179,7 +186,7 @@ export function GuiasTable({
       return r.guia.toLowerCase().includes(term) || r.cliente.toLowerCase().includes(term);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- legalizadoFor cierra sobre legalizacionByKey/coveredProjectIds, ya listados
-  }, [rows, search, estadoFilter, ciudadFilter, legalizadoFilter, fromDate, toDate, legalizacionByKey, coveredProjectIds]);
+  }, [rows, search, estadoFilter, novedadFilter, ciudadFilter, legalizadoFilter, fromDate, toDate, legalizacionByKey, coveredProjectIds]);
 
   const sorted = useMemo(() => {
     const copy = [...filtered];
@@ -334,6 +341,21 @@ export function GuiasTable({
               </option>
             ))}
           </select>
+          {novedadesDisponibles.length > 0 && (
+            <select
+              value={novedadFilter}
+              onChange={(e) => setNovedadFilter(e.target.value)}
+              title="Filtra por la columna Observación — úsalo para centrarte en lo que toca revisar"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
+            >
+              <option value="">Observación: todas</option>
+              {novedadesDisponibles.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             value={ciudadFilter}
             onChange={(e) => setCiudadFilter(e.target.value)}

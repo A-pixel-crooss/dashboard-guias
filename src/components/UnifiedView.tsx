@@ -3,18 +3,19 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CityStat, ProjectSummary, UnifiedReport } from "@/lib/types";
 import { ReportBody } from "./ReportBody";
+import { ReportStats } from "./ReportStats";
 import { DateFilterBar } from "./DateFilterBar";
 import { ALL_DATE_FILTER, dateFilterToSearchParams, type DateFilterValue } from "@/lib/dateFilter";
 import { formatNumber, formatPercent } from "@/lib/format";
 
 type SortKey = keyof Pick<
   ProjectSummary,
-  "name" | "totalGuias" | "totalFinalizado" | "porcentajeFinalizado" | "totalPendientes" | "totalAbiertasMas2Dias"
+  "name" | "totalGuias" | "totalFinalizado" | "totalNovedad" | "totalPendientes" | "totalAbiertasMas2Dias" | "porcentajeEfectividad"
 >;
 
 type CitySortKey = keyof Pick<
   CityStat,
-  "ciudad" | "totalGuias" | "totalFinalizado" | "porcentajeFinalizado" | "totalNovedades"
+  "ciudad" | "totalGuias" | "totalFinalizado" | "totalNovedad" | "totalPendientes" | "porcentajeEfectividad"
 >;
 
 export function UnifiedView({ refreshKey }: { refreshKey: number }) {
@@ -148,6 +149,8 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
         <p className="panel-sub">Vista consolidada de los {report.porProyecto.length} proyectos.</p>
       </div>
 
+      <ReportStats report={report} />
+
       <div className="panel space-y-3 overflow-x-auto p-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="panel-title">Comparativa por proyecto</h3>
@@ -164,13 +167,16 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                 Total{sortIndicator("totalGuias")}
               </th>
               <th className="sortable-th" onClick={() => toggleSort("totalFinalizado")}>
-                Finalizadas{sortIndicator("totalFinalizado")}
+                Total finalizado{sortIndicator("totalFinalizado")}
               </th>
-              <th className="sortable-th" onClick={() => toggleSort("porcentajeFinalizado")}>
-                % Finalizado{sortIndicator("porcentajeFinalizado")}
+              <th className="sortable-th" onClick={() => toggleSort("totalNovedad")}>
+                Total novedad{sortIndicator("totalNovedad")}
+              </th>
+              <th className="sortable-th" onClick={() => toggleSort("porcentajeEfectividad")}>
+                % Efectividad{sortIndicator("porcentajeEfectividad")}
               </th>
               <th className="sortable-th" onClick={() => toggleSort("totalPendientes")}>
-                En otro estado{sortIndicator("totalPendientes")}
+                Por revisar{sortIndicator("totalPendientes")}
               </th>
               <th className="sortable-th" onClick={() => toggleSort("totalAbiertasMas2Dias")}>
                 Abiertas +2 días{sortIndicator("totalAbiertasMas2Dias")}
@@ -183,8 +189,13 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                 <td className="font-semibold text-[var(--ink)]">{p.name}</td>
                 <td>{formatNumber(p.totalGuias)}</td>
                 <td>{formatNumber(p.totalFinalizado)}</td>
-                <td>{formatPercent(p.porcentajeFinalizado)}</td>
-                <td>{formatNumber(p.totalPendientes)}</td>
+                <td className={p.totalNovedad > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                  {formatNumber(p.totalNovedad)}
+                </td>
+                <td>{formatPercent(p.porcentajeEfectividad)}</td>
+                <td className={p.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
+                  {formatNumber(p.totalPendientes)}
+                </td>
                 <td className={p.totalAbiertasMas2Dias > 0 ? "font-semibold text-[var(--bad)]" : ""}>
                   {formatNumber(p.totalAbiertasMas2Dias)}
                 </td>
@@ -209,13 +220,16 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                 Total{citySortIndicator("totalGuias")}
               </th>
               <th className="sortable-th" onClick={() => toggleCitySort("totalFinalizado")}>
-                Cerradas{citySortIndicator("totalFinalizado")}
+                Total finalizado{citySortIndicator("totalFinalizado")}
               </th>
-              <th className="sortable-th" onClick={() => toggleCitySort("porcentajeFinalizado")}>
-                % Efectividad{citySortIndicator("porcentajeFinalizado")}
+              <th className="sortable-th" onClick={() => toggleCitySort("totalNovedad")}>
+                Total novedad{citySortIndicator("totalNovedad")}
               </th>
-              <th className="sortable-th" onClick={() => toggleCitySort("totalNovedades")}>
-                Novedades{citySortIndicator("totalNovedades")}
+              <th className="sortable-th" onClick={() => toggleCitySort("porcentajeEfectividad")}>
+                % Efectividad{citySortIndicator("porcentajeEfectividad")}
+              </th>
+              <th className="sortable-th" onClick={() => toggleCitySort("totalPendientes")}>
+                Por revisar{citySortIndicator("totalPendientes")}
               </th>
             </tr>
           </thead>
@@ -225,9 +239,12 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                 <td className="font-semibold text-[var(--ink)]">{c.ciudad}</td>
                 <td>{formatNumber(c.totalGuias)}</td>
                 <td>{formatNumber(c.totalFinalizado)}</td>
-                <td>{formatPercent(c.porcentajeFinalizado)}</td>
-                <td className={c.totalNovedades > 0 ? "font-semibold text-[var(--warn)]" : ""}>
-                  {formatNumber(c.totalNovedades)}
+                <td className={c.totalNovedad > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                  {formatNumber(c.totalNovedad)}
+                </td>
+                <td>{formatPercent(c.porcentajeEfectividad)}</td>
+                <td className={c.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
+                  {formatNumber(c.totalPendientes)}
                 </td>
               </tr>
             ))}
@@ -235,7 +252,7 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
         </table>
       </div>
 
-      <ReportBody report={report} showProyecto filePrefix="general" />
+      <ReportBody report={report} showProyecto filePrefix="general" hideStats />
     </div>
   );
 }

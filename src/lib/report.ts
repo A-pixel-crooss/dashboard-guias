@@ -11,6 +11,7 @@ import type {
 } from "./types";
 import { canonicalEstado } from "./estadoNormalize";
 import { normalizeLower } from "./text";
+import { UNIFIED_NOVEDAD_VALUES } from "./profiles";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -20,6 +21,13 @@ const NOVEDAD_EXCLUIDA_DE_GRAFICA = new Set(
     normalizeLower
   )
 );
+
+const ESTADOS_NOVEDAD = new Set(UNIFIED_NOVEDAD_VALUES);
+
+/** Dentro de lo ya cerrado: true si cerró con problema (Cancelado/Fallido/Devolución). */
+function esCierreConNovedad(r: Pick<GuiaRecord, "estado">): boolean {
+  return ESTADOS_NOVEDAD.has(normalizeLower(r.estado));
+}
 
 /** Columna de referencia para antigüedad y pico por día: "Fecha de creación", con respaldo en "Fecha". */
 export function referenceDate(r: Pick<GuiaRecord, "fecha" | "fechaCreacion">): string | null {
@@ -47,8 +55,10 @@ export function computeReport(
   now: Date = new Date()
 ): ProjectReport {
   const totalGuias = records.length;
-  const finalizados = records.filter((r) => r.completado);
+  const cerrados = records.filter((r) => r.completado);
   const pendientes = records.filter((r) => !r.completado);
+  const finalizados = cerrados.filter((r) => !esCierreConNovedad(r));
+  const conNovedad = cerrados.filter((r) => esCierreConNovedad(r));
 
   const byEstadoMap = countBy(records, (r) => canonicalEstado(r.estado));
   const byEstado: StatusCount[] = Array.from(byEstadoMap.entries())
@@ -96,12 +106,15 @@ export function computeReport(
     return max;
   }, null);
 
+  const totalCerrado = finalizados.length + conNovedad.length;
+
   return {
     totalGuias,
     totalFinalizado: finalizados.length,
+    totalNovedad: conNovedad.length,
     totalPendientes: pendientes.length,
     totalAbiertasMas2Dias: abiertasMas2Dias.length,
-    porcentajeFinalizado: totalGuias > 0 ? (finalizados.length / totalGuias) * 100 : 0,
+    porcentajeEfectividad: totalCerrado > 0 ? (finalizados.length / totalCerrado) * 100 : 0,
     byEstado,
     porCantidadEstados,
     finalizadoPorNovedad,
@@ -115,13 +128,14 @@ export function computeReport(
 
 /** Unificación por ciudad: cada ciudad tiene un encargado, esto permite comparar efectividad/novedades entre ellos. */
 function computeByCiudad(records: GuiaRecord[]): CityStat[] {
-  const map = new Map<string, { total: number; finalizado: number; novedades: number }>();
+  const map = new Map<string, { total: number; finalizado: number; novedad: number; pendiente: number }>();
   for (const r of records) {
     const key = r.ciudad?.trim() || "Sin ciudad";
-    const entry = map.get(key) ?? { total: 0, finalizado: 0, novedades: 0 };
+    const entry = map.get(key) ?? { total: 0, finalizado: 0, novedad: 0, pendiente: 0 };
     entry.total++;
-    if (r.completado) entry.finalizado++;
-    if (!NOVEDAD_EXCLUIDA_DE_GRAFICA.has(normalizeLower(r.novedad))) entry.novedades++;
+    if (!r.completado) entry.pendiente++;
+    else if (esCierreConNovedad(r)) entry.novedad++;
+    else entry.finalizado++;
     map.set(key, entry);
   }
   return Array.from(map.entries())
@@ -129,8 +143,9 @@ function computeByCiudad(records: GuiaRecord[]): CityStat[] {
       ciudad,
       totalGuias: v.total,
       totalFinalizado: v.finalizado,
-      porcentajeFinalizado: v.total > 0 ? (v.finalizado / v.total) * 100 : 0,
-      totalNovedades: v.novedades,
+      totalNovedad: v.novedad,
+      totalPendientes: v.pendiente,
+      porcentajeEfectividad: v.finalizado + v.novedad > 0 ? (v.finalizado / (v.finalizado + v.novedad)) * 100 : 0,
     }))
     .sort((a, b) => b.totalGuias - a.totalGuias);
 }
@@ -151,9 +166,10 @@ export function computeUnifiedReport(
       name: p.name,
       totalGuias: r.totalGuias,
       totalFinalizado: r.totalFinalizado,
+      totalNovedad: r.totalNovedad,
       totalPendientes: r.totalPendientes,
       totalAbiertasMas2Dias: r.totalAbiertasMas2Dias,
-      porcentajeFinalizado: r.porcentajeFinalizado,
+      porcentajeEfectividad: r.porcentajeEfectividad,
     };
   });
 

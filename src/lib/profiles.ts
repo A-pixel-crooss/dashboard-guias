@@ -72,6 +72,12 @@ export const UNIFIED_COLUMNS: ColumnMap = {
  */
 export const UNIFIED_COMPLETED_VALUES = ["finalizado", "cancelado", "entregado", "fallido", "devolucion"];
 
+/**
+ * De los estados cerrados (UNIFIED_COMPLETED_VALUES), estos cerraron con un problema —
+ * se cuentan aparte como "novedad" en los reportes (Finalizado/Entregado cuentan como éxito).
+ */
+export const UNIFIED_NOVEDAD_VALUES = ["cancelado", "fallido", "devolucion"];
+
 export const PROJECT_PROFILES: ProjectProfile[] = [
   {
     key: "boticario",
