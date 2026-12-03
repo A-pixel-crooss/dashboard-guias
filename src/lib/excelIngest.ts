@@ -104,11 +104,14 @@ function buildRecord(
 
 /** Lee el workbook en modo streaming y separa las filas en los proyectos reales según los perfiles. */
 export async function ingestWorkbook(input: Readable): Promise<IngestSummary> {
+  // Clave normalizada (sin tildes, minúsculas, recortada) para que variaciones como
+  // "Gestión", "GESTION " o "gestion" sigan emparejando con el perfil "gestión".
   const profilesBySheet = new Map<string, ProjectProfile[]>();
   for (const p of PROJECT_PROFILES) {
-    const list = profilesBySheet.get(p.sourceSheet) ?? [];
+    const key = normalizeLower(p.sourceSheet);
+    const list = profilesBySheet.get(key) ?? [];
     list.push(p);
-    profilesBySheet.set(p.sourceSheet, list);
+    profilesBySheet.set(key, list);
   }
 
   const resultsByKey = new Map<string, GuiaRecord[]>();
@@ -128,7 +131,7 @@ export async function ingestWorkbook(input: Readable): Promise<IngestSummary> {
     // Los tipos de exceljs no declaran `.name`, aunque existe en tiempo de ejecución.
     const sheetName = (worksheetReader as unknown as { name: string }).name;
     sheetsSeen.push(sheetName);
-    const profiles = profilesBySheet.get(sheetName);
+    const profiles = profilesBySheet.get(normalizeLower(sheetName));
     if (!profiles) {
       sheetsIgnored.push(sheetName);
       continue;

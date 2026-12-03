@@ -59,14 +59,24 @@ async function processMasterUpload(pathname: string, date: string): Promise<void
   const summary = await ingestWorkbook(nodeStream);
   const fileName = pathname.split("/").pop() ?? pathname;
 
+  // Si el archivo trae hojas pero ninguna coincidió con un perfil conocido (ej. la pestaña
+  // se renombró o tiene un typo), no sigas: guardar 0 filas "actuales" borraría de la vista
+  // todo lo que ya había para cada proyecto, sin que nadie se dé cuenta.
+  const algunaHojaReconocida = summary.sheetsSeen.some((s) => !summary.sheetsIgnored.includes(s));
+  if (summary.sheetsSeen.length > 0 && !algunaHojaReconocida) {
+    throw new Error(
+      `Ninguna hoja del archivo coincide con un proyecto conocido (hojas encontradas: ${summary.sheetsSeen.join(", ")}). No se guardó nada para no borrar los datos actuales.`
+    );
+  }
+
   for (const r of summary.results) {
     const project = await getProjectByProfileKey(r.key);
     if (!project) continue;
-    const { latest } = await saveSnapshot(project.id, date, fileName, r.records);
+    const { latest, currentRowCount } = await saveSnapshot(project.id, date, fileName, r.records);
     await updateProjectMeta(project.id, {
       lastUploadAt: latest.uploadedAt,
       lastFileName: latest.fileName,
-      rowCount: latest.rowCount,
+      rowCount: currentRowCount,
     });
   }
 

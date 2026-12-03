@@ -67,11 +67,11 @@ export async function POST(
   }
 
   const date = normalizeDate(formData?.get("date"));
-  const { latest } = await saveSnapshot(id, date, file.name, records);
+  const { latest, currentRowCount } = await saveSnapshot(id, date, file.name, records);
   const updated = await updateProjectMeta(id, {
     lastUploadAt: latest.uploadedAt,
     lastFileName: latest.fileName,
-    rowCount: latest.rowCount,
+    rowCount: currentRowCount,
   });
 
   return NextResponse.json({
