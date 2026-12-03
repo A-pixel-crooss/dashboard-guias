@@ -34,11 +34,26 @@ function cellText(value: unknown): string {
   return String(value).trim();
 }
 
+/** Fechas en texto vienen en convención local D/M/AAAA (ej. "3/12/2026" = 3 de diciembre).
+ *  new Date(texto) asumiría M/D/AAAA (inglés) y las leería al revés (12 de marzo), así que
+ *  esta forma se parsea a mano antes de caer al parser genérico. */
+const DMY_TEXT_RE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+
 function cellDateIso(value: unknown): string | null {
-  if (value == null) return "";
+  if (value == null) return null;
   if (value instanceof Date) return value.toISOString();
   const text = cellText(value).trim();
   if (!text) return null;
+
+  const dmy = text.match(DMY_TEXT_RE);
+  if (dmy) {
+    const [, d, m, y, h, min, s] = dmy;
+    const date = new Date(
+      Date.UTC(Number(y), Number(m) - 1, Number(d), h ? Number(h) : 0, min ? Number(min) : 0, s ? Number(s) : 0)
+    );
+    return isNaN(date.getTime()) ? null : date.toISOString();
+  }
+
   const iso = text.includes("T") ? text : text.replace(" ", "T");
   const d = new Date(iso);
   return isNaN(d.getTime()) ? null : d.toISOString();

@@ -28,14 +28,15 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
   const [citySortDir, setCitySortDir] = useState<"asc" | "desc">("desc");
 
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(ALL_DATE_FILTER);
-  const [filteredProyectos, setFilteredProyectos] = useState<ProjectSummary[] | null>(null);
   const [filterLoading, setFilterLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- recarga el reporte unificado al cambiar refreshKey
-    setLoading(true);
-    fetch("/api/report/unified")
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- recarga todo el reporte al cambiar filtro/refreshKey
+    (dateFilter.mode === "all" ? setLoading : setFilterLoading)(true);
+    const params = dateFilterToSearchParams(dateFilter);
+    const qs = params.toString();
+    fetch(qs ? `/api/report/unified?${qs}` : "/api/report/unified")
       .then((res) => {
         if (!res.ok) throw new Error();
         return res.json();
@@ -47,35 +48,10 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
         if (active) setError("No se pudo cargar el reporte unificado.");
       })
       .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [refreshKey]);
-
-  useEffect(() => {
-    if (dateFilter.mode === "all") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sin filtro, la tabla usa el reporte completo
-      setFilteredProyectos(null);
-      return;
-    }
-    let active = true;
-    setFilterLoading(true);
-    const params = dateFilterToSearchParams(dateFilter);
-    fetch(`/api/report/unified?${params.toString()}`)
-      .then((res) => {
-        if (!res.ok) throw new Error();
-        return res.json();
-      })
-      .then((data) => {
-        if (active) setFilteredProyectos((data.report as UnifiedReport).porProyecto);
-      })
-      .catch(() => {
-        if (active) setFilteredProyectos(null);
-      })
-      .finally(() => {
-        if (active) setFilterLoading(false);
+        if (active) {
+          setLoading(false);
+          setFilterLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -97,7 +73,7 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
   }
 
   const sortedProyectos = useMemo(() => {
-    const base = filteredProyectos ?? report?.porProyecto ?? [];
+    const base = report?.porProyecto ?? [];
     const copy = [...base];
     const dir = sortDir === "asc" ? 1 : -1;
     copy.sort((a, b) => {
@@ -105,7 +81,7 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
       return (a[sortKey] - b[sortKey]) * dir;
     });
     return copy;
-  }, [report, filteredProyectos, sortKey, sortDir]);
+  }, [report, sortKey, sortDir]);
 
   function toggleCitySort(key: CitySortKey) {
     if (citySortKey === key) {
