@@ -15,7 +15,7 @@ export function ReportStats({ report }: { report: ProjectReport }) {
         tone="good"
       />
       <StatCard
-        label="En otro estado"
+        label="Por revisar"
         value={formatNumber(report.totalPendientes)}
         sublabel="Diferente a Finalizado"
         tone="warn"
