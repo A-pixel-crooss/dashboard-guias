@@ -74,6 +74,7 @@ export function GuiasTable({
   const [novedadFilter, setNovedadFilter] = useState("");
   const [ciudadFilter, setCiudadFilter] = useState("");
   const [legalizadoFilter, setLegalizadoFilter] = useState("");
+  const [justificadoFilter, setJustificadoFilter] = useState("");
   const [mesFilter, setMesFilter] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("fechaCreacion");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
@@ -111,7 +112,7 @@ export function GuiasTable({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia la ventana visible al cambiar filtros/orden
     setVisibleCount(PAGE_STEP);
-  }, [search, estadoFilter, novedadFilter, ciudadFilter, legalizadoFilter, mesFilter, sortKey, sortDir, rows]);
+  }, [search, estadoFilter, novedadFilter, ciudadFilter, legalizadoFilter, justificadoFilter, mesFilter, sortKey, sortDir, rows]);
 
   function loadComments() {
     const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
@@ -203,6 +204,8 @@ export function GuiasTable({
       if (ciudadFilter && r.ciudad?.trim() !== ciudadFilter) return false;
       if (legalizadoFilter === "si" && !legalizadoFor(r)) return false;
       if (legalizadoFilter === "no" && legalizadoFor(r) !== false) return false;
+      if (justificadoFilter === "si" && !justificadoFor(r)) return false;
+      if (justificadoFilter === "no" && justificadoFor(r)) return false;
       if (mesFilter) {
         const ref = r.fechaCreacion ?? r.fecha;
         if (!ref || ref.slice(0, 7) !== mesFilter) return false;
@@ -210,8 +213,20 @@ export function GuiasTable({
       if (!term) return true;
       return r.guia.toLowerCase().includes(term) || r.cliente.toLowerCase().includes(term);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- legalizadoFor cierra sobre legalizacionByKey/coveredProjectIds, ya listados
-  }, [rows, search, estadoFilter, novedadFilter, ciudadFilter, legalizadoFilter, mesFilter, legalizacionByKey, coveredProjectIds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- legalizadoFor/justificadoFor cierran sobre estado ya listado abajo
+  }, [
+    rows,
+    search,
+    estadoFilter,
+    novedadFilter,
+    ciudadFilter,
+    legalizadoFilter,
+    justificadoFilter,
+    mesFilter,
+    legalizacionByKey,
+    coveredProjectIds,
+    commentsByGuia,
+  ]);
 
   const sorted = useMemo(() => {
     const copy = [...filtered];
@@ -275,6 +290,11 @@ export function GuiasTable({
   function commentsKeyFor(r: Row): string | undefined {
     const pid = r.proyectoId ?? projectId;
     return pid ? `${pid}:${r.guia}` : undefined;
+  }
+
+  function justificadoFor(r: Row): boolean {
+    const key = commentsKeyFor(r);
+    return !!key && (commentsByGuia[key]?.length ?? 0) > 0;
   }
 
   async function submitBulkJustify(text: string): Promise<boolean> {
@@ -460,6 +480,16 @@ export function GuiasTable({
               <option value="no">Solo sin legalizar</option>
             </select>
           )}
+          <select
+            value={justificadoFilter}
+            onChange={(e) => setJustificadoFilter(e.target.value)}
+            title="Filtra por si la guía ya tiene un comentario/justificación o no"
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
+          >
+            <option value="">Justificación: todas</option>
+            <option value="si">Solo justificadas</option>
+            <option value="no">Solo sin justificar</option>
+          </select>
           {mesFilter && (
             <button
               onClick={() => setMesFilter("")}
