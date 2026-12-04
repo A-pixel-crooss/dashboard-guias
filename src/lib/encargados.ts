@@ -2,6 +2,7 @@ import type { GuiaRecord } from "./types";
 import type { PublicUser } from "./users";
 import { UNIFIED_NOVEDAD_VALUES } from "./profiles";
 import { normalizeLower } from "./text";
+import { justificadaKeyFor } from "./report";
 
 const ESTADOS_NOVEDAD = new Set(UNIFIED_NOVEDAD_VALUES);
 
@@ -24,13 +25,18 @@ interface BaseStats {
   porcentajeEfectividad: number;
 }
 
-function statsFromRecords(records: Pick<GuiaRecord, "estado" | "completado">[]): BaseStats {
+function statsFromRecords(
+  records: (Pick<GuiaRecord, "estado" | "completado" | "guia"> & { proyectoId?: string })[],
+  justificadas: Set<string>
+): BaseStats {
   let finalizado = 0;
   let novedad = 0;
   let pendiente = 0;
   for (const r of records) {
-    if (!r.completado) pendiente++;
-    else if (esCierreConNovedad(r)) novedad++;
+    if (!r.completado) {
+      // Igual que en report.ts: una abierta ya justificada deja de contar como "Por revisar".
+      if (!justificadas.has(justificadaKeyFor(r))) pendiente++;
+    } else if (esCierreConNovedad(r)) novedad++;
     else finalizado++;
   }
   const total = records.length;
@@ -67,7 +73,8 @@ export interface EncargadoStat extends BaseStats {
  */
 export function computeEncargados(
   users: PublicUser[],
-  projects: { id: string; name: string; records: GuiaRecord[] }[]
+  projects: { id: string; name: string; records: GuiaRecord[] }[],
+  justificadas: Set<string> = new Set()
 ): EncargadoStat[] {
   const result: EncargadoStat[] = [];
 
@@ -78,7 +85,7 @@ export function computeEncargados(
 
     const citySet = new Set(ciudades);
     const seen = new Set<string>();
-    const matched: GuiaRecord[] = [];
+    const matched: (GuiaRecord & { proyectoId: string })[] = [];
     const proyectosNombres = new Set<string>();
 
     for (const p of projects) {
@@ -89,14 +96,14 @@ export function computeEncargados(
         const key = `${p.id}:${r.guia}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        matched.push(r);
+        matched.push({ ...r, proyectoId: p.id });
         proyectosNombres.add(p.name);
       }
     }
 
-    const base = statsFromRecords(matched);
+    const base = statsFromRecords(matched, justificadas);
 
-    const byMonth = new Map<string, GuiaRecord[]>();
+    const byMonth = new Map<string, (GuiaRecord & { proyectoId: string })[]>();
     for (const r of matched) {
       const mes = referenceDate(r)?.slice(0, 7);
       if (!mes) continue;
@@ -105,7 +112,7 @@ export function computeEncargados(
       byMonth.set(mes, list);
     }
     const porMes: EncargadoMesStat[] = Array.from(byMonth.entries())
-      .map(([mes, recs]) => ({ mes, ...statsFromRecords(recs) }))
+      .map(([mes, recs]) => ({ mes, ...statsFromRecords(recs, justificadas) }))
       .sort((a, b) => a.mes.localeCompare(b.mes))
       .map(({ mes, totalGuias, porcentajeEfectividad }) => ({ mes, totalGuias, porcentajeEfectividad }));
 

@@ -92,6 +92,21 @@ export async function listAllComments(projectId: string): Promise<CommentRecord[
   return listAll(projectId);
 }
 
+/** Claves `${projectId}:${guia}` de toda guía que ya tiene al menos un comentario/justificación,
+ *  para que los reportes puedan restarlas de "Por revisar" aunque su estado siga abierto. */
+export async function listJustificadasKeys(projectIds: string[]): Promise<Set<string>> {
+  const set = new Set<string>();
+  const perProject = await Promise.all(
+    projectIds.map(async (id) => ({ id, byGuia: await listCommentsByGuia(id) }))
+  );
+  for (const { id, byGuia } of perProject) {
+    for (const [guia, list] of Object.entries(byGuia)) {
+      if (list.length > 0) set.add(`${id}:${guia}`);
+    }
+  }
+  return set;
+}
+
 export async function setCommentResolved(
   projectId: string,
   commentId: string,

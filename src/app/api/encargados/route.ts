@@ -5,6 +5,7 @@ import { listUsers } from "@/lib/users";
 import { readJson, PATHS } from "@/lib/storage";
 import type { GuiaRecord } from "@/lib/types";
 import { computeEncargados } from "@/lib/encargados";
+import { listJustificadasKeys } from "@/lib/comments";
 
 /** Seguimiento por encargado: efectividad, novedades y alerta de SLA por usuario, según
  *  los proyectos/ciudades que tenga asignados (ver Configuración > Gestionar usuarios). */
@@ -21,6 +22,7 @@ export async function GET() {
     }))
   );
 
-  const encargados = computeEncargados(users, projectsWithRecords);
+  const justificadas = await listJustificadasKeys(projects.map((p) => p.id));
+  const encargados = computeEncargados(users, projectsWithRecords, justificadas);
   return NextResponse.json({ encargados });
 }

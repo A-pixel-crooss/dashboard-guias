@@ -30,6 +30,22 @@ function esCierreConNovedad(r: Pick<GuiaRecord, "estado">): boolean {
   return ESTADOS_NOVEDAD.has(normalizeLower(r.estado));
 }
 
+/** Clave usada para cruzar una guía contra el set de "ya justificadas" (comentarios), consistente
+ *  entre un solo proyecto (sin proyectoId) y la vista unificada (con proyectoId por guía). */
+export function justificadaKeyFor(r: Pick<GuiaRecord, "guia"> & { proyectoId?: string }): string {
+  return r.proyectoId ? `${r.proyectoId}:${r.guia}` : r.guia;
+}
+
+/** Una guía pendiente (abierta) que ya tiene al menos un comentario/justificación deja de
+ *  contar como "Por revisar" aunque su estado siga abierto — así el encargado ve bajar el
+ *  número en cuanto justifica, sin necesitar que cambie el estado. */
+function estaJustificada(
+  r: Pick<GuiaRecord, "guia"> & { proyectoId?: string },
+  justificadas: Set<string>
+): boolean {
+  return justificadas.has(justificadaKeyFor(r));
+}
+
 /** Columna de referencia para antigüedad y pico por día: "Fecha de creación", con respaldo en "Fecha". */
 export function referenceDate(r: Pick<GuiaRecord, "fecha" | "fechaCreacion">): string | null {
   return r.fechaCreacion ?? r.fecha;
@@ -65,11 +81,13 @@ function countBy<T>(items: T[], keyFn: (item: T) => string): Map<string, number>
 
 export function computeReport(
   records: (GuiaRecord & { proyecto?: string; proyectoId?: string })[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  justificadas: Set<string> = new Set()
 ): ProjectReport {
   const totalGuias = records.length;
   const cerrados = records.filter((r) => r.completado);
   const pendientes = records.filter((r) => !r.completado);
+  const pendientesPorRevisar = pendientes.filter((r) => !estaJustificada(r, justificadas));
   const finalizados = cerrados.filter((r) => !esCierreConNovedad(r));
   const conNovedad = cerrados.filter((r) => esCierreConNovedad(r));
 
@@ -137,11 +155,13 @@ export function computeReport(
     totalGuias,
     totalFinalizado: finalizados.length,
     totalNovedad: conNovedad.length,
-    totalPendientes: pendientes.length,
+    // "Por revisar" = abiertas que todavía no tienen ningún comentario/justificación; una
+    // vez el encargado la justifica, deja de contar aquí aunque el estado siga abierto.
+    totalPendientes: pendientesPorRevisar.length,
     totalAbiertasMas2Dias: abiertasMas2Dias.length,
     // Efectividad = (Total - Por revisar) / Total: qué porción del total ya quedó resuelta
-    // (bien o con novedad), sin contar lo que todavía está abierto/por revisar.
-    porcentajeEfectividad: totalGuias > 0 ? ((totalGuias - pendientes.length) / totalGuias) * 100 : 0,
+    // (bien, con novedad, o abierta pero ya justificada), sin contar lo que de verdad falta revisar.
+    porcentajeEfectividad: totalGuias > 0 ? ((totalGuias - pendientesPorRevisar.length) / totalGuias) * 100 : 0,
     byEstado,
     porEstadoYMes,
     porCantidadEstados,
@@ -165,10 +185,15 @@ function newAcc(): CiudadAcc {
   return { total: 0, finalizado: 0, novedad: 0, pendiente: 0 };
 }
 
-function addToAcc(acc: CiudadAcc, r: Pick<GuiaRecord, "estado" | "completado">): void {
+function addToAcc(
+  acc: CiudadAcc,
+  r: Pick<GuiaRecord, "estado" | "completado" | "guia"> & { proyectoId?: string },
+  justificadas: Set<string>
+): void {
   acc.total++;
-  if (!r.completado) acc.pendiente++;
-  else if (esCierreConNovedad(r)) acc.novedad++;
+  if (!r.completado) {
+    if (!estaJustificada(r, justificadas)) acc.pendiente++;
+  } else if (esCierreConNovedad(r)) acc.novedad++;
   else acc.finalizado++;
 }
 
@@ -185,11 +210,14 @@ function accToStat(v: CiudadAcc) {
 
 /** Desglose por ciudad DENTRO de un solo proyecto (espejo de computeByCiudad pero sin anidar
  *  otro nivel de proyecto, porque aquí ya estamos adentro de uno). */
-function computeCiudadBreakdown(records: Pick<GuiaRecord, "estado" | "completado" | "ciudad">[]) {
+function computeCiudadBreakdown(
+  records: (Pick<GuiaRecord, "estado" | "completado" | "ciudad" | "guia"> & { proyectoId?: string })[],
+  justificadas: Set<string>
+) {
   const map = new Map<string, CiudadAcc>();
   for (const r of records) {
     const ciudad = r.ciudad?.trim() || "Sin ciudad";
-    addToAcc(map.get(ciudad) ?? map.set(ciudad, newAcc()).get(ciudad)!, r);
+    addToAcc(map.get(ciudad) ?? map.set(ciudad, newAcc()).get(ciudad)!, r, justificadas);
   }
   return Array.from(map.entries())
     .map(([ciudad, acc]) => ({ ciudad, ...accToStat(acc) }))
@@ -201,7 +229,10 @@ function computeCiudadBreakdown(records: Pick<GuiaRecord, "estado" | "completado
  * novedades entre ellos. Cada ciudad trae además su propio desglose por proyecto, para ver
  * qué proyecto concentra el problema dentro de esa ciudad.
  */
-function computeByCiudad(records: (GuiaRecord & { proyecto?: string; proyectoId?: string })[]): CityStat[] {
+function computeByCiudad(
+  records: (GuiaRecord & { proyecto?: string; proyectoId?: string })[],
+  justificadas: Set<string>
+): CityStat[] {
   const byCiudad = new Map<string, CiudadAcc>();
   const byCiudadProyecto = new Map<string, Map<string, { nombre: string; acc: CiudadAcc }>>();
 
@@ -210,11 +241,11 @@ function computeByCiudad(records: (GuiaRecord & { proyecto?: string; proyectoId?
     const proyectoId = r.proyectoId ?? "sin-proyecto";
     const proyectoNombre = r.proyecto ?? "Sin proyecto";
 
-    addToAcc(byCiudad.get(ciudad) ?? byCiudad.set(ciudad, newAcc()).get(ciudad)!, r);
+    addToAcc(byCiudad.get(ciudad) ?? byCiudad.set(ciudad, newAcc()).get(ciudad)!, r, justificadas);
 
     const porProyecto = byCiudadProyecto.get(ciudad) ?? byCiudadProyecto.set(ciudad, new Map()).get(ciudad)!;
     const entry = porProyecto.get(proyectoId) ?? porProyecto.set(proyectoId, { nombre: proyectoNombre, acc: newAcc() }).get(proyectoId)!;
-    addToAcc(entry.acc, r);
+    addToAcc(entry.acc, r, justificadas);
   }
 
   return Array.from(byCiudad.entries())
@@ -234,15 +265,17 @@ function computeByCiudad(records: (GuiaRecord & { proyecto?: string; proyectoId?
 
 export function computeUnifiedReport(
   projectsRecords: { id: string; name: string; records: GuiaRecord[] }[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  justificadas: Set<string> = new Set()
 ): UnifiedReport {
   const allRecords = projectsRecords.flatMap((p) =>
     p.records.map((r) => ({ ...r, proyecto: p.name, proyectoId: p.id }))
   );
-  const base = computeReport(allRecords, now);
+  const base = computeReport(allRecords, now, justificadas);
 
   const porProyecto: ProjectSummary[] = projectsRecords.map((p) => {
-    const r = computeReport(p.records, now);
+    const taggedRecords = p.records.map((r) => ({ ...r, proyectoId: p.id }));
+    const r = computeReport(taggedRecords, now, justificadas);
     return {
       id: p.id,
       name: p.name,
@@ -252,11 +285,11 @@ export function computeUnifiedReport(
       totalPendientes: r.totalPendientes,
       totalAbiertasMas2Dias: r.totalAbiertasMas2Dias,
       porcentajeEfectividad: r.porcentajeEfectividad,
-      porCiudad: computeCiudadBreakdown(p.records),
+      porCiudad: computeCiudadBreakdown(taggedRecords, justificadas),
     };
   });
 
-  const porCiudad = computeByCiudad(allRecords);
+  const porCiudad = computeByCiudad(allRecords, justificadas);
 
   return { ...base, porProyecto, porCiudad };
 }
