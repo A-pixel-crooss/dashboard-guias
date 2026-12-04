@@ -11,12 +11,19 @@ import { effectivenessClass } from "@/lib/tone";
 
 type SortKey = keyof Pick<
   ProjectSummary,
-  "name" | "totalGuias" | "totalFinalizado" | "totalNovedad" | "totalPendientes" | "totalAbiertasMas2Dias" | "porcentajeEfectividad"
+  | "name"
+  | "totalGuias"
+  | "totalFinalizado"
+  | "totalNovedad"
+  | "totalPendientes"
+  | "totalSinJustificar"
+  | "totalAbiertasMas2Dias"
+  | "porcentajeEfectividad"
 >;
 
 type CitySortKey = keyof Pick<
   CityStat,
-  "ciudad" | "totalGuias" | "totalFinalizado" | "totalNovedad" | "totalPendientes" | "porcentajeEfectividad"
+  "ciudad" | "totalGuias" | "totalFinalizado" | "totalNovedad" | "totalPendientes" | "totalSinJustificar" | "porcentajeEfectividad"
 >;
 
 export function UnifiedView({ refreshKey }: { refreshKey: number }) {
@@ -182,6 +189,13 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
               <th className="sortable-th" onClick={() => toggleSort("totalPendientes")}>
                 Por revisar{sortIndicator("totalPendientes")}
               </th>
+              <th
+                className="sortable-th"
+                onClick={() => toggleSort("totalSinJustificar")}
+                title="De las 'Por revisar', cuántas no tienen todavía un comentario marcado como Resuelto"
+              >
+                Sin justificar{sortIndicator("totalSinJustificar")}
+              </th>
               <th className="sortable-th" onClick={() => toggleSort("totalAbiertasMas2Dias")}>
                 Abiertas +2 días{sortIndicator("totalAbiertasMas2Dias")}
               </th>
@@ -208,13 +222,16 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                     <td className={p.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
                       {formatNumber(p.totalPendientes)}
                     </td>
+                    <td className={p.totalSinJustificar > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                      {formatNumber(p.totalSinJustificar)}
+                    </td>
                     <td className={p.totalAbiertasMas2Dias > 0 ? "font-semibold text-[var(--bad)]" : ""}>
                       {formatNumber(p.totalAbiertasMas2Dias)}
                     </td>
                   </tr>
                   {isExpanded && (
                     <tr>
-                      <td colSpan={7} className="bg-[var(--surface-muted)] p-0">
+                      <td colSpan={8} className="bg-[var(--surface-muted)] p-0">
                         <table className="data-table w-full">
                           <thead>
                             <tr>
@@ -224,6 +241,7 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                               <th>Novedad</th>
                               <th>% Efectividad</th>
                               <th>Por revisar</th>
+                              <th>Sin justificar</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -240,6 +258,9 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                                 </td>
                                 <td className={c.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
                                   {formatNumber(c.totalPendientes)}
+                                </td>
+                                <td className={c.totalSinJustificar > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                                  {formatNumber(c.totalSinJustificar)}
                                 </td>
                               </tr>
                             ))}
@@ -282,6 +303,13 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
               <th className="sortable-th" onClick={() => toggleCitySort("totalPendientes")}>
                 Por revisar{citySortIndicator("totalPendientes")}
               </th>
+              <th
+                className="sortable-th"
+                onClick={() => toggleCitySort("totalSinJustificar")}
+                title="De las 'Por revisar', cuántas no tienen todavía un comentario marcado como Resuelto"
+              >
+                Sin justificar{citySortIndicator("totalSinJustificar")}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -305,10 +333,13 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                     <td className={c.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
                       {formatNumber(c.totalPendientes)}
                     </td>
+                    <td className={c.totalSinJustificar > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                      {formatNumber(c.totalSinJustificar)}
+                    </td>
                   </tr>
                   {isExpanded && (
                     <tr>
-                      <td colSpan={6} className="bg-[var(--surface-muted)] p-0">
+                      <td colSpan={7} className="bg-[var(--surface-muted)] p-0">
                         <table className="data-table w-full">
                           <thead>
                             <tr>
@@ -318,6 +349,7 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                               <th>Novedad</th>
                               <th>% Efectividad</th>
                               <th>Por revisar</th>
+                              <th>Sin justificar</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -334,6 +366,9 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
                                 </td>
                                 <td className={p.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
                                   {formatNumber(p.totalPendientes)}
+                                </td>
+                                <td className={p.totalSinJustificar > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                                  {formatNumber(p.totalSinJustificar)}
                                 </td>
                               </tr>
                             ))}

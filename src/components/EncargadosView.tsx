@@ -20,6 +20,7 @@ interface EncargadoStat {
   totalFinalizado: number;
   totalNovedad: number;
   totalPendientes: number;
+  totalSinJustificar: number;
   porcentajeEfectividad: number;
   porMes: EncargadoMesStat[];
   slaAlerta: boolean;
@@ -120,6 +121,9 @@ export function EncargadosView() {
                   <th>Novedad</th>
                   <th>% Efectividad</th>
                   <th>Por revisar</th>
+                  <th title="De las 'Por revisar', cuántas no tienen todavía un comentario marcado como Resuelto">
+                    Sin justificar
+                  </th>
                   <th>SLA</th>
                 </tr>
               </thead>
@@ -151,6 +155,9 @@ export function EncargadosView() {
                         <td className={e.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
                           {formatNumber(e.totalPendientes)}
                         </td>
+                        <td className={e.totalSinJustificar > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                          {formatNumber(e.totalSinJustificar)}
+                        </td>
                         <td>
                           {e.slaAlerta ? (
                             <span className="pill pill-bad">⚠ Alerta</span>
@@ -161,7 +168,7 @@ export function EncargadosView() {
                       </tr>
                       {isExpanded && (
                         <tr>
-                          <td colSpan={9} className="bg-[var(--surface-muted)] p-4">
+                          <td colSpan={10} className="bg-[var(--surface-muted)] p-4">
                             <div className="grid gap-4 lg:grid-cols-2">
                               <div>
                                 <p className="label-xs mb-2">Efectividad por mes</p>

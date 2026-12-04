@@ -138,7 +138,9 @@ export function AlertsView() {
         <button onClick={() => setDrilldown("sinJustificar")} className="kpi-card text-left hover:brightness-95">
           <p className="label-xs">Pendientes sin justificar</p>
           <p className="kpi-value mt-1 text-[var(--warn)]">{formatNumber(totalSinJustificar)}</p>
-          <p className="mt-1 text-xs text-[var(--muted)]">Sin ningún comentario · clic para ver el detalle</p>
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Sin un comentario marcado &quot;Resuelto&quot; abajo · clic para ver el detalle
+          </p>
         </button>
         <div className="kpi-card">
           <p className="label-xs">Novedades sin resolver</p>

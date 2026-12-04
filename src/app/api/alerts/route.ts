@@ -4,7 +4,8 @@ import { computeReport } from "@/lib/report";
 import { readJson, PATHS } from "@/lib/storage";
 import type { GuiaRecord } from "@/lib/types";
 import { userGuard } from "@/lib/currentUser";
-import { countCommentsByGuia, listAllComments } from "@/lib/comments";
+import { listAllComments, listValidadasKeys } from "@/lib/comments";
+import { justificadaKeyFor } from "@/lib/report";
 import { filterRecordsByScope, getCurrentScope } from "@/lib/scope";
 
 export async function GET() {
@@ -24,9 +25,9 @@ export async function GET() {
       const stored = (await readJson<GuiaRecord[]>(PATHS.projectData(p.id))) ?? [];
       const records = filterRecordsByScope(scope, p.id, stored);
       const report = computeReport(records);
-      const counts = await countCommentsByGuia(p.id);
+      const validadas = await listValidadasKeys([p.id]);
       const sinJustificar = records
-        .filter((r) => !r.completado && !counts[r.guia])
+        .filter((r) => !r.completado && !validadas.has(justificadaKeyFor({ guia: r.guia, proyectoId: p.id })))
         .map((r) => ({ ...r, proyecto: p.name, proyectoId: p.id }));
       const abiertasMas2Dias = report.abiertasMas2Dias.map((r) => ({
         ...r,

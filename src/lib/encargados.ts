@@ -22,20 +22,24 @@ interface BaseStats {
   totalFinalizado: number;
   totalNovedad: number;
   totalPendientes: number;
+  totalSinJustificar: number;
   porcentajeEfectividad: number;
 }
 
 function statsFromRecords(
   records: (Pick<GuiaRecord, "estado" | "completado" | "guia"> & { proyectoId?: string })[],
-  justificadas: Set<string>
+  validadas: Set<string>
 ): BaseStats {
   let finalizado = 0;
   let novedad = 0;
   let pendiente = 0;
+  let sinJustificar = 0;
   for (const r of records) {
     if (!r.completado) {
-      // Igual que en report.ts: una abierta ya justificada deja de contar como "Por revisar".
-      if (!justificadas.has(justificadaKeyFor(r))) pendiente++;
+      pendiente++;
+      // Igual que en report.ts: solo cuenta como justificada si tiene un comentario marcado
+      // "Resuelto" — uno sin marcar todavía no valida de verdad el cierre.
+      if (!validadas.has(justificadaKeyFor(r))) sinJustificar++;
     } else if (esCierreConNovedad(r)) novedad++;
     else finalizado++;
   }
@@ -45,6 +49,7 @@ function statsFromRecords(
     totalFinalizado: finalizado,
     totalNovedad: novedad,
     totalPendientes: pendiente,
+    totalSinJustificar: sinJustificar,
     porcentajeEfectividad: total > 0 ? ((total - pendiente) / total) * 100 : 0,
   };
 }
@@ -74,7 +79,7 @@ export interface EncargadoStat extends BaseStats {
 export function computeEncargados(
   users: PublicUser[],
   projects: { id: string; name: string; records: GuiaRecord[] }[],
-  justificadas: Set<string> = new Set()
+  validadas: Set<string> = new Set()
 ): EncargadoStat[] {
   const result: EncargadoStat[] = [];
 
@@ -101,7 +106,7 @@ export function computeEncargados(
       }
     }
 
-    const base = statsFromRecords(matched, justificadas);
+    const base = statsFromRecords(matched, validadas);
 
     const byMonth = new Map<string, (GuiaRecord & { proyectoId: string })[]>();
     for (const r of matched) {
@@ -112,7 +117,7 @@ export function computeEncargados(
       byMonth.set(mes, list);
     }
     const porMes: EncargadoMesStat[] = Array.from(byMonth.entries())
-      .map(([mes, recs]) => ({ mes, ...statsFromRecords(recs, justificadas) }))
+      .map(([mes, recs]) => ({ mes, ...statsFromRecords(recs, validadas) }))
       .sort((a, b) => a.mes.localeCompare(b.mes))
       .map(({ mes, totalGuias, porcentajeEfectividad }) => ({ mes, totalGuias, porcentajeEfectividad }));
 

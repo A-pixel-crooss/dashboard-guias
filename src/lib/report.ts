@@ -30,20 +30,21 @@ function esCierreConNovedad(r: Pick<GuiaRecord, "estado">): boolean {
   return ESTADOS_NOVEDAD.has(normalizeLower(r.estado));
 }
 
-/** Clave usada para cruzar una guía contra el set de "ya justificadas" (comentarios), consistente
- *  entre un solo proyecto (sin proyectoId) y la vista unificada (con proyectoId por guía). */
+/** Clave usada para cruzar una guía contra el set de "ya validadas" (comentario marcado Resuelto),
+ *  consistente entre un solo proyecto (sin proyectoId) y la vista unificada (con proyectoId por guía). */
 export function justificadaKeyFor(r: Pick<GuiaRecord, "guia"> & { proyectoId?: string }): string {
   return r.proyectoId ? `${r.proyectoId}:${r.guia}` : r.guia;
 }
 
-/** Una guía pendiente (abierta) que ya tiene al menos un comentario/justificación deja de
- *  contar como "Por revisar" aunque su estado siga abierto — así el encargado ve bajar el
- *  número en cuanto justifica, sin necesitar que cambie el estado. */
-function estaJustificada(
+/** true si la guía ya tiene un comentario marcado como "Resuelto" (Alertas → Bitácora de
+ *  novedades) — solo entonces se considera justificada de verdad, no por el solo hecho de
+ *  tener un comentario sin revisar. No afecta "Por revisar" (que sigue siendo por estado),
+ *  solo alimenta el contador aparte "Sin justificar". */
+function estaValidada(
   r: Pick<GuiaRecord, "guia"> & { proyectoId?: string },
-  justificadas: Set<string>
+  validadas: Set<string>
 ): boolean {
-  return justificadas.has(justificadaKeyFor(r));
+  return validadas.has(justificadaKeyFor(r));
 }
 
 /** Columna de referencia para antigüedad y pico por día: "Fecha de creación", con respaldo en "Fecha". */
@@ -82,12 +83,12 @@ function countBy<T>(items: T[], keyFn: (item: T) => string): Map<string, number>
 export function computeReport(
   records: (GuiaRecord & { proyecto?: string; proyectoId?: string })[],
   now: Date = new Date(),
-  justificadas: Set<string> = new Set()
+  validadas: Set<string> = new Set()
 ): ProjectReport {
   const totalGuias = records.length;
   const cerrados = records.filter((r) => r.completado);
   const pendientes = records.filter((r) => !r.completado);
-  const pendientesPorRevisar = pendientes.filter((r) => !estaJustificada(r, justificadas));
+  const pendientesSinJustificar = pendientes.filter((r) => !estaValidada(r, validadas));
   const finalizados = cerrados.filter((r) => !esCierreConNovedad(r));
   const conNovedad = cerrados.filter((r) => esCierreConNovedad(r));
 
@@ -155,13 +156,16 @@ export function computeReport(
     totalGuias,
     totalFinalizado: finalizados.length,
     totalNovedad: conNovedad.length,
-    // "Por revisar" = abiertas que todavía no tienen ningún comentario/justificación; una
-    // vez el encargado la justifica, deja de contar aquí aunque el estado siga abierto.
-    totalPendientes: pendientesPorRevisar.length,
+    // "Por revisar" = por estado (diferente a Finalizado/Novedad), sin mirar comentarios.
+    totalPendientes: pendientes.length,
+    // "Sin justificar" = de esas abiertas, cuántas NO tienen todavía un comentario marcado
+    // "Resuelto" en Alertas → Bitácora de novedades. Un comentario sin marcar sigue contando
+    // aquí — así se obliga a validar que la justificación de verdad sirva para el cierre.
+    totalSinJustificar: pendientesSinJustificar.length,
     totalAbiertasMas2Dias: abiertasMas2Dias.length,
     // Efectividad = (Total - Por revisar) / Total: qué porción del total ya quedó resuelta
-    // (bien, con novedad, o abierta pero ya justificada), sin contar lo que de verdad falta revisar.
-    porcentajeEfectividad: totalGuias > 0 ? ((totalGuias - pendientesPorRevisar.length) / totalGuias) * 100 : 0,
+    // (bien o con novedad), sin contar lo que todavía está abierto/por revisar.
+    porcentajeEfectividad: totalGuias > 0 ? ((totalGuias - pendientes.length) / totalGuias) * 100 : 0,
     byEstado,
     porEstadoYMes,
     porCantidadEstados,
@@ -179,20 +183,22 @@ interface CiudadAcc {
   finalizado: number;
   novedad: number;
   pendiente: number;
+  sinJustificar: number;
 }
 
 function newAcc(): CiudadAcc {
-  return { total: 0, finalizado: 0, novedad: 0, pendiente: 0 };
+  return { total: 0, finalizado: 0, novedad: 0, pendiente: 0, sinJustificar: 0 };
 }
 
 function addToAcc(
   acc: CiudadAcc,
   r: Pick<GuiaRecord, "estado" | "completado" | "guia"> & { proyectoId?: string },
-  justificadas: Set<string>
+  validadas: Set<string>
 ): void {
   acc.total++;
   if (!r.completado) {
-    if (!estaJustificada(r, justificadas)) acc.pendiente++;
+    acc.pendiente++;
+    if (!estaValidada(r, validadas)) acc.sinJustificar++;
   } else if (esCierreConNovedad(r)) acc.novedad++;
   else acc.finalizado++;
 }
@@ -203,6 +209,7 @@ function accToStat(v: CiudadAcc) {
     totalFinalizado: v.finalizado,
     totalNovedad: v.novedad,
     totalPendientes: v.pendiente,
+    totalSinJustificar: v.sinJustificar,
     // Mismo criterio que porcentajeEfectividad en computeReport: (Total - Por revisar) / Total.
     porcentajeEfectividad: v.total > 0 ? ((v.total - v.pendiente) / v.total) * 100 : 0,
   };
@@ -212,12 +219,12 @@ function accToStat(v: CiudadAcc) {
  *  otro nivel de proyecto, porque aquí ya estamos adentro de uno). */
 function computeCiudadBreakdown(
   records: (Pick<GuiaRecord, "estado" | "completado" | "ciudad" | "guia"> & { proyectoId?: string })[],
-  justificadas: Set<string>
+  validadas: Set<string>
 ) {
   const map = new Map<string, CiudadAcc>();
   for (const r of records) {
     const ciudad = r.ciudad?.trim() || "Sin ciudad";
-    addToAcc(map.get(ciudad) ?? map.set(ciudad, newAcc()).get(ciudad)!, r, justificadas);
+    addToAcc(map.get(ciudad) ?? map.set(ciudad, newAcc()).get(ciudad)!, r, validadas);
   }
   return Array.from(map.entries())
     .map(([ciudad, acc]) => ({ ciudad, ...accToStat(acc) }))
@@ -231,7 +238,7 @@ function computeCiudadBreakdown(
  */
 function computeByCiudad(
   records: (GuiaRecord & { proyecto?: string; proyectoId?: string })[],
-  justificadas: Set<string>
+  validadas: Set<string>
 ): CityStat[] {
   const byCiudad = new Map<string, CiudadAcc>();
   const byCiudadProyecto = new Map<string, Map<string, { nombre: string; acc: CiudadAcc }>>();
@@ -241,11 +248,11 @@ function computeByCiudad(
     const proyectoId = r.proyectoId ?? "sin-proyecto";
     const proyectoNombre = r.proyecto ?? "Sin proyecto";
 
-    addToAcc(byCiudad.get(ciudad) ?? byCiudad.set(ciudad, newAcc()).get(ciudad)!, r, justificadas);
+    addToAcc(byCiudad.get(ciudad) ?? byCiudad.set(ciudad, newAcc()).get(ciudad)!, r, validadas);
 
     const porProyecto = byCiudadProyecto.get(ciudad) ?? byCiudadProyecto.set(ciudad, new Map()).get(ciudad)!;
     const entry = porProyecto.get(proyectoId) ?? porProyecto.set(proyectoId, { nombre: proyectoNombre, acc: newAcc() }).get(proyectoId)!;
-    addToAcc(entry.acc, r, justificadas);
+    addToAcc(entry.acc, r, validadas);
   }
 
   return Array.from(byCiudad.entries())
@@ -266,16 +273,16 @@ function computeByCiudad(
 export function computeUnifiedReport(
   projectsRecords: { id: string; name: string; records: GuiaRecord[] }[],
   now: Date = new Date(),
-  justificadas: Set<string> = new Set()
+  validadas: Set<string> = new Set()
 ): UnifiedReport {
   const allRecords = projectsRecords.flatMap((p) =>
     p.records.map((r) => ({ ...r, proyecto: p.name, proyectoId: p.id }))
   );
-  const base = computeReport(allRecords, now, justificadas);
+  const base = computeReport(allRecords, now, validadas);
 
   const porProyecto: ProjectSummary[] = projectsRecords.map((p) => {
     const taggedRecords = p.records.map((r) => ({ ...r, proyectoId: p.id }));
-    const r = computeReport(taggedRecords, now, justificadas);
+    const r = computeReport(taggedRecords, now, validadas);
     return {
       id: p.id,
       name: p.name,
@@ -283,13 +290,14 @@ export function computeUnifiedReport(
       totalFinalizado: r.totalFinalizado,
       totalNovedad: r.totalNovedad,
       totalPendientes: r.totalPendientes,
+      totalSinJustificar: r.totalSinJustificar,
       totalAbiertasMas2Dias: r.totalAbiertasMas2Dias,
       porcentajeEfectividad: r.porcentajeEfectividad,
-      porCiudad: computeCiudadBreakdown(taggedRecords, justificadas),
+      porCiudad: computeCiudadBreakdown(taggedRecords, validadas),
     };
   });
 
-  const porCiudad = computeByCiudad(allRecords, justificadas);
+  const porCiudad = computeByCiudad(allRecords, validadas);
 
   return { ...base, porProyecto, porCiudad };
 }

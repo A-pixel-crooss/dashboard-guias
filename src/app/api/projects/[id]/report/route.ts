@@ -5,7 +5,7 @@ import { readJson, PATHS } from "@/lib/storage";
 import type { GuiaRecord } from "@/lib/types";
 import { userGuard } from "@/lib/currentUser";
 import { canAccessProject, filterRecordsByScope, getCurrentScope } from "@/lib/scope";
-import { listJustificadasKeys } from "@/lib/comments";
+import { listValidadasKeys } from "@/lib/comments";
 
 export async function GET(
   _req: NextRequest,
@@ -26,11 +26,11 @@ export async function GET(
 
   const all = (await readJson<GuiaRecord[]>(PATHS.projectData(id))) ?? [];
   const records = filterRecordsByScope(scope, id, all);
-  const justificadas = await listJustificadasKeys([id]);
+  const validadas = await listValidadasKeys([id]);
   const report = computeReport(
     records.map((r) => ({ ...r, proyectoId: id })),
     new Date(),
-    justificadas
+    validadas
   );
 
   return NextResponse.json({ project, report });

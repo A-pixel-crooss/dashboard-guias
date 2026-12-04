@@ -67,6 +67,8 @@ export interface ProjectReport {
   totalNovedad: number;
   /** Abiertas, por revisar: el resto de estados. */
   totalPendientes: number;
+  /** De las "Por revisar": cuántas no tienen todavía un comentario marcado como "Resuelto". */
+  totalSinJustificar: number;
   totalAbiertasMas2Dias: number;
   /** Finalizado / (Finalizado + Novedad) — sobre lo ya cerrado, cuánto cerró bien. */
   porcentajeEfectividad: number;
@@ -89,6 +91,7 @@ export interface ProjectCityStat {
   totalFinalizado: number;
   totalNovedad: number;
   totalPendientes: number;
+  totalSinJustificar: number;
   porcentajeEfectividad: number;
 }
 
@@ -99,6 +102,7 @@ export interface ProjectSummary {
   totalFinalizado: number;
   totalNovedad: number;
   totalPendientes: number;
+  totalSinJustificar: number;
   totalAbiertasMas2Dias: number;
   porcentajeEfectividad: number;
   /** Desglose por ciudad dentro de este proyecto (cada proyecto suele tener varias ciudades). */
@@ -112,6 +116,7 @@ export interface CityProjectStat {
   totalFinalizado: number;
   totalNovedad: number;
   totalPendientes: number;
+  totalSinJustificar: number;
   porcentajeEfectividad: number;
 }
 
@@ -121,6 +126,7 @@ export interface CityStat {
   totalFinalizado: number;
   totalNovedad: number;
   totalPendientes: number;
+  totalSinJustificar: number;
   porcentajeEfectividad: number;
   /** Desglose por proyecto dentro de esta ciudad (cada ciudad tiene varios proyectos activos). */
   porProyecto: CityProjectStat[];

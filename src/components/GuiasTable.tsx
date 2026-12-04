@@ -75,7 +75,10 @@ export function GuiasTable({
   const [ciudadFilter, setCiudadFilter] = useState("");
   const [legalizadoFilter, setLegalizadoFilter] = useState("");
   const [justificadoFilter, setJustificadoFilter] = useState("");
+  const [dateMode, setDateMode] = useState<"mes" | "rango">("mes");
   const [mesFilter, setMesFilter] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("fechaCreacion");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
@@ -112,7 +115,21 @@ export function GuiasTable({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia la ventana visible al cambiar filtros/orden
     setVisibleCount(PAGE_STEP);
-  }, [search, estadoFilter, novedadFilter, ciudadFilter, legalizadoFilter, justificadoFilter, mesFilter, sortKey, sortDir, rows]);
+  }, [
+    search,
+    estadoFilter,
+    novedadFilter,
+    ciudadFilter,
+    legalizadoFilter,
+    justificadoFilter,
+    dateMode,
+    mesFilter,
+    fromDate,
+    toDate,
+    sortKey,
+    sortDir,
+    rows,
+  ]);
 
   function loadComments() {
     const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
@@ -206,9 +223,16 @@ export function GuiasTable({
       if (legalizadoFilter === "no" && legalizadoFor(r) !== false) return false;
       if (justificadoFilter === "si" && !justificadoFor(r)) return false;
       if (justificadoFilter === "no" && justificadoFor(r)) return false;
-      if (mesFilter) {
+      if (dateMode === "mes") {
+        if (mesFilter) {
+          const ref = r.fechaCreacion ?? r.fecha;
+          if (!ref || ref.slice(0, 7) !== mesFilter) return false;
+        }
+      } else {
         const ref = r.fechaCreacion ?? r.fecha;
-        if (!ref || ref.slice(0, 7) !== mesFilter) return false;
+        const refDay = ref?.slice(0, 10);
+        if (fromDate && (!refDay || refDay < fromDate)) return false;
+        if (toDate && (!refDay || refDay > toDate)) return false;
       }
       if (!term) return true;
       return r.guia.toLowerCase().includes(term) || r.cliente.toLowerCase().includes(term);
@@ -222,7 +246,10 @@ export function GuiasTable({
     ciudadFilter,
     legalizadoFilter,
     justificadoFilter,
+    dateMode,
     mesFilter,
+    fromDate,
+    toDate,
     legalizacionByKey,
     coveredProjectIds,
     commentsByGuia,
@@ -455,7 +482,31 @@ export function GuiasTable({
               </option>
             ))}
           </select>
-          {mesesDisponibles.length > 0 && (
+          <div className="flex overflow-hidden rounded-md border border-[var(--border)]">
+            <button
+              type="button"
+              onClick={() => setDateMode("mes")}
+              className={`px-2.5 py-1.5 text-xs font-medium ${
+                dateMode === "mes"
+                  ? "bg-[var(--accent)] text-white"
+                  : "bg-[var(--surface-muted)] text-[var(--ink-soft)] hover:bg-[var(--surface)]"
+              }`}
+            >
+              Mes
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateMode("rango")}
+              className={`px-2.5 py-1.5 text-xs font-medium ${
+                dateMode === "rango"
+                  ? "bg-[var(--accent)] text-white"
+                  : "bg-[var(--surface-muted)] text-[var(--ink-soft)] hover:bg-[var(--surface)]"
+              }`}
+            >
+              Rango
+            </button>
+          </div>
+          {dateMode === "mes" && mesesDisponibles.length > 0 && (
             <select
               value={mesFilter}
               onChange={(e) => setMesFilter(e.target.value)}
@@ -468,6 +519,23 @@ export function GuiasTable({
                 </option>
               ))}
             </select>
+          )}
+          {dateMode === "rango" && (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none focus:border-[var(--accent)]"
+              />
+              <span className="text-xs text-[var(--muted)]">a</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none focus:border-[var(--accent)]"
+              />
+            </div>
           )}
           {hasLegalizadoData && (
             <select
@@ -490,12 +558,23 @@ export function GuiasTable({
             <option value="si">Solo justificadas</option>
             <option value="no">Solo sin justificar</option>
           </select>
-          {mesFilter && (
+          {dateMode === "mes" && mesFilter && (
             <button
               onClick={() => setMesFilter("")}
               className="text-xs text-[var(--muted)] underline hover:text-[var(--ink)]"
             >
               Limpiar mes
+            </button>
+          )}
+          {dateMode === "rango" && (fromDate || toDate) && (
+            <button
+              onClick={() => {
+                setFromDate("");
+                setToDate("");
+              }}
+              className="text-xs text-[var(--muted)] underline hover:text-[var(--ink)]"
+            >
+              Limpiar rango
             </button>
           )}
         </div>

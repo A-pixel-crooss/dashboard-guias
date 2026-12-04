@@ -6,7 +6,7 @@ import type { GuiaRecord } from "@/lib/types";
 import { userGuard } from "@/lib/currentUser";
 import { filterRecordsByDate, parseDateFilterFromSearchParams } from "@/lib/dateFilter";
 import { filterRecordsByScope, getCurrentScope } from "@/lib/scope";
-import { listJustificadasKeys } from "@/lib/comments";
+import { listValidadasKeys } from "@/lib/comments";
 
 export async function GET(req: NextRequest) {
   const denied = await userGuard();
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     ...p,
     records: filterRecordsByDate(p.records, filter),
   }));
-  const justificadas = await listJustificadasKeys(allProjectsRecords.map((p) => p.id));
-  const report = computeUnifiedReport(projectsRecords, new Date(), justificadas);
+  const validadas = await listValidadasKeys(allProjectsRecords.map((p) => p.id));
+  const report = computeUnifiedReport(projectsRecords, new Date(), validadas);
   return NextResponse.json({ report, mesesDisponibles });
 }

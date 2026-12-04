@@ -33,13 +33,20 @@ export function MonthlySummary({
   projectId: string;
   pendientes: (GuiaRecord & { proyecto?: string; proyectoId?: string })[];
 }) {
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [validadaByGuia, setValidadaByGuia] = useState<Record<string, boolean>>({});
   const [openMonth, setOpenMonth] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/projects/${projectId}/comments`)
-      .then((r) => (r.ok ? r.json() : { counts: {} }))
-      .then((d) => setCounts(d.counts ?? {}));
+      .then((r) => (r.ok ? r.json() : { byGuia: {} }))
+      .then((d) => {
+        const byGuia = (d.byGuia ?? {}) as Record<string, { resolved?: boolean }[]>;
+        const map: Record<string, boolean> = {};
+        for (const [guia, list] of Object.entries(byGuia)) {
+          map[guia] = list.some((c) => c.resolved);
+        }
+        setValidadaByGuia(map);
+      });
   }, [projectId]);
 
   const rows = useMemo(() => {
@@ -50,7 +57,7 @@ export function MonthlySummary({
       if (!d) continue;
       const key = d.slice(0, 7);
       byMonth.set(key, (byMonth.get(key) ?? 0) + 1);
-      if (!counts[r.guia]) {
+      if (!validadaByGuia[r.guia]) {
         sinJustificarByMonth.set(key, (sinJustificarByMonth.get(key) ?? 0) + 1);
       }
     }
@@ -60,7 +67,7 @@ export function MonthlySummary({
         return { month, total, sinJustificar, justificadas: total - sinJustificar };
       })
       .sort((a, b) => b.month.localeCompare(a.month));
-  }, [pendientes, counts]);
+  }, [pendientes, validadaByGuia]);
 
   const drilldownRows = openMonth
     ? pendientes.filter((r) => (r.fecha ?? r.fechaCreacion ?? "").slice(0, 7) === openMonth)
@@ -85,7 +92,7 @@ export function MonthlySummary({
               <th>Mes</th>
               <th>Total pendientes</th>
               <th>Sin justificar</th>
-              <th>Justificadas (con comentario)</th>
+              <th>Justificadas (validadas)</th>
             </tr>
           </thead>
           <tbody>
