@@ -83,6 +83,15 @@ export interface ProjectReport {
   generadoEn: string;
 }
 
+export interface ProjectCityStat {
+  ciudad: string;
+  totalGuias: number;
+  totalFinalizado: number;
+  totalNovedad: number;
+  totalPendientes: number;
+  porcentajeEfectividad: number;
+}
+
 export interface ProjectSummary {
   id: string;
   name: string;
@@ -92,6 +101,8 @@ export interface ProjectSummary {
   totalPendientes: number;
   totalAbiertasMas2Dias: number;
   porcentajeEfectividad: number;
+  /** Desglose por ciudad dentro de este proyecto (cada proyecto suele tener varias ciudades). */
+  porCiudad: ProjectCityStat[];
 }
 
 export interface CityProjectStat {

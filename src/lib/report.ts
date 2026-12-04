@@ -183,6 +183,19 @@ function accToStat(v: CiudadAcc) {
   };
 }
 
+/** Desglose por ciudad DENTRO de un solo proyecto (espejo de computeByCiudad pero sin anidar
+ *  otro nivel de proyecto, porque aquí ya estamos adentro de uno). */
+function computeCiudadBreakdown(records: Pick<GuiaRecord, "estado" | "completado" | "ciudad">[]) {
+  const map = new Map<string, CiudadAcc>();
+  for (const r of records) {
+    const ciudad = r.ciudad?.trim() || "Sin ciudad";
+    addToAcc(map.get(ciudad) ?? map.set(ciudad, newAcc()).get(ciudad)!, r);
+  }
+  return Array.from(map.entries())
+    .map(([ciudad, acc]) => ({ ciudad, ...accToStat(acc) }))
+    .sort((a, b) => b.totalGuias - a.totalGuias);
+}
+
 /**
  * Unificación por ciudad: cada ciudad tiene un encargado, esto permite comparar efectividad/
  * novedades entre ellos. Cada ciudad trae además su propio desglose por proyecto, para ver
@@ -239,6 +252,7 @@ export function computeUnifiedReport(
       totalPendientes: r.totalPendientes,
       totalAbiertasMas2Dias: r.totalAbiertasMas2Dias,
       porcentajeEfectividad: r.porcentajeEfectividad,
+      porCiudad: computeCiudadBreakdown(p.records),
     };
   });
 

@@ -28,12 +28,22 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
   const [citySortKey, setCitySortKey] = useState<CitySortKey>("totalGuias");
   const [citySortDir, setCitySortDir] = useState<"asc" | "desc">("desc");
   const [expandedCities, setExpandedCities] = useState<Set<string>>(new Set());
+  const [expandedProjects, setExpandedProjects] = useState<Set<string>>(new Set());
 
   function toggleCityExpanded(ciudad: string) {
     setExpandedCities((prev) => {
       const next = new Set(prev);
       if (next.has(ciudad)) next.delete(ciudad);
       else next.add(ciudad);
+      return next;
+    });
+  }
+
+  function toggleProjectExpanded(id: string) {
+    setExpandedProjects((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
@@ -144,7 +154,10 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
 
       <div className="panel space-y-3 overflow-x-auto p-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="panel-title">Comparativa por proyecto</h3>
+          <div>
+            <h3 className="panel-title">Comparativa por proyecto</h3>
+            <p className="panel-sub">Clic en un proyecto para ver su desglose por ciudad.</p>
+          </div>
           {filterLoading && <span className="text-xs text-[var(--muted)]">Actualizando…</span>}
         </div>
         <DateFilterBar value={dateFilter} onChange={setDateFilter} availableMonths={availableMonths} />
@@ -175,25 +188,69 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
             </tr>
           </thead>
           <tbody>
-            {sortedProyectos.map((p) => (
-              <tr key={p.id}>
-                <td className="font-semibold text-[var(--ink)]">{p.name}</td>
-                <td>{formatNumber(p.totalGuias)}</td>
-                <td>{formatNumber(p.totalFinalizado)}</td>
-                <td className={p.totalNovedad > 0 ? "font-semibold text-[var(--bad)]" : ""}>
-                  {formatNumber(p.totalNovedad)}
-                </td>
-                <td className={`rounded px-1.5 py-0.5 ${effectivenessClass(p.porcentajeEfectividad)}`}>
-                  {formatPercent(p.porcentajeEfectividad)}
-                </td>
-                <td className={p.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
-                  {formatNumber(p.totalPendientes)}
-                </td>
-                <td className={p.totalAbiertasMas2Dias > 0 ? "font-semibold text-[var(--bad)]" : ""}>
-                  {formatNumber(p.totalAbiertasMas2Dias)}
-                </td>
-              </tr>
-            ))}
+            {sortedProyectos.map((p) => {
+              const isExpanded = expandedProjects.has(p.id);
+              return (
+                <Fragment key={p.id}>
+                  <tr className="cursor-pointer" onClick={() => toggleProjectExpanded(p.id)}>
+                    <td className="font-semibold text-[var(--ink)]">
+                      {isExpanded ? "▾ " : "▸ "}
+                      {p.name}
+                    </td>
+                    <td>{formatNumber(p.totalGuias)}</td>
+                    <td>{formatNumber(p.totalFinalizado)}</td>
+                    <td className={p.totalNovedad > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                      {formatNumber(p.totalNovedad)}
+                    </td>
+                    <td className={`rounded px-1.5 py-0.5 ${effectivenessClass(p.porcentajeEfectividad)}`}>
+                      {formatPercent(p.porcentajeEfectividad)}
+                    </td>
+                    <td className={p.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
+                      {formatNumber(p.totalPendientes)}
+                    </td>
+                    <td className={p.totalAbiertasMas2Dias > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                      {formatNumber(p.totalAbiertasMas2Dias)}
+                    </td>
+                  </tr>
+                  {isExpanded && (
+                    <tr>
+                      <td colSpan={7} className="bg-[var(--surface-muted)] p-0">
+                        <table className="data-table w-full">
+                          <thead>
+                            <tr>
+                              <th className="pl-8">Ciudad (en {p.name})</th>
+                              <th>Total</th>
+                              <th>Finalizado</th>
+                              <th>Novedad</th>
+                              <th>% Efectividad</th>
+                              <th>Por revisar</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {p.porCiudad.map((c) => (
+                              <tr key={c.ciudad}>
+                                <td className="pl-8">{c.ciudad}</td>
+                                <td>{formatNumber(c.totalGuias)}</td>
+                                <td>{formatNumber(c.totalFinalizado)}</td>
+                                <td className={c.totalNovedad > 0 ? "font-semibold text-[var(--bad)]" : ""}>
+                                  {formatNumber(c.totalNovedad)}
+                                </td>
+                                <td className={`rounded px-1.5 py-0.5 ${effectivenessClass(c.porcentajeEfectividad)}`}>
+                                  {formatPercent(c.porcentajeEfectividad)}
+                                </td>
+                                <td className={c.totalPendientes > 0 ? "font-semibold text-[var(--warn)]" : ""}>
+                                  {formatNumber(c.totalPendientes)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>
