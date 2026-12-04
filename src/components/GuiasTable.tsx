@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { AgingGuia, GuiaRecord } from "@/lib/types";
-import { formatDateTime, formatDateOnly } from "@/lib/format";
+import { formatDateTime, formatDateOnly, formatMonthLabel } from "@/lib/format";
 import { downloadCsv } from "@/lib/exportCsv";
 import { downloadXlsx } from "@/lib/exportXlsx";
 import { canonicalEstado, canonicalNovedad } from "@/lib/estadoNormalize";
@@ -74,8 +74,7 @@ export function GuiasTable({
   const [novedadFilter, setNovedadFilter] = useState("");
   const [ciudadFilter, setCiudadFilter] = useState("");
   const [legalizadoFilter, setLegalizadoFilter] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [mesFilter, setMesFilter] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("fechaCreacion");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
@@ -83,6 +82,8 @@ export function GuiasTable({
   const [legalizacionByKey, setLegalizacionByKey] = useState<Record<string, string | null>>({});
   const [coveredProjectIds, setCoveredProjectIds] = useState<Set<string>>(new Set());
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   function toggleExpanded(key: string) {
     setExpandedRows((prev) => {
@@ -93,15 +94,28 @@ export function GuiasTable({
     });
   }
 
+  function selectionKeyFor(r: Row): string | undefined {
+    const pid = r.proyectoId ?? projectId;
+    return pid ? `${pid}::${r.guia}` : undefined;
+  }
+
+  function toggleSelected(key: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reinicia la ventana visible al cambiar filtros/orden
     setVisibleCount(PAGE_STEP);
-  }, [search, estadoFilter, novedadFilter, ciudadFilter, legalizadoFilter, fromDate, toDate, sortKey, sortDir, rows]);
+  }, [search, estadoFilter, novedadFilter, ciudadFilter, legalizadoFilter, mesFilter, sortKey, sortDir, rows]);
 
-  useEffect(() => {
+  function loadComments() {
     const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
     if (ids.length === 0) return;
-    let cancelled = false;
     Promise.all(
       ids.map((id) =>
         fetch(`/api/projects/${id}/comments`)
@@ -109,16 +123,17 @@ export function GuiasTable({
           .then((d) => ({ id, byGuia: (d.byGuia ?? {}) as Record<string, CommentItem[]> }))
       )
     ).then((results) => {
-      if (cancelled) return;
       const map: Record<string, CommentItem[]> = {};
       for (const { id, byGuia } of results) {
         for (const [guia, list] of Object.entries(byGuia)) map[`${id}:${guia}`] = list;
       }
       setCommentsByGuia(map);
     });
-    return () => {
-      cancelled = true;
-    };
+  }
+
+  useEffect(() => {
+    loadComments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, projectId]);
 
   useEffect(() => {
@@ -166,6 +181,15 @@ export function GuiasTable({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [rows]);
 
+  const mesesDisponibles = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of rows) {
+      const ref = r.fechaCreacion ?? r.fecha;
+      if (ref) set.add(ref.slice(0, 7));
+    }
+    return Array.from(set).sort();
+  }, [rows]);
+
   const hasLegalizadoData = useMemo(
     () => rows.some((r) => typeof r.legalizado === "boolean") || coveredProjectIds.size > 0,
     [rows, coveredProjectIds]
@@ -179,14 +203,15 @@ export function GuiasTable({
       if (ciudadFilter && r.ciudad?.trim() !== ciudadFilter) return false;
       if (legalizadoFilter === "si" && !legalizadoFor(r)) return false;
       if (legalizadoFilter === "no" && legalizadoFor(r) !== false) return false;
-      const ref = r.fechaCreacion ?? r.fecha;
-      if (fromDate && (!ref || ref.slice(0, 10) < fromDate)) return false;
-      if (toDate && (!ref || ref.slice(0, 10) > toDate)) return false;
+      if (mesFilter) {
+        const ref = r.fechaCreacion ?? r.fecha;
+        if (!ref || ref.slice(0, 7) !== mesFilter) return false;
+      }
       if (!term) return true;
       return r.guia.toLowerCase().includes(term) || r.cliente.toLowerCase().includes(term);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- legalizadoFor cierra sobre legalizacionByKey/coveredProjectIds, ya listados
-  }, [rows, search, estadoFilter, novedadFilter, ciudadFilter, legalizadoFilter, fromDate, toDate, legalizacionByKey, coveredProjectIds]);
+  }, [rows, search, estadoFilter, novedadFilter, ciudadFilter, legalizadoFilter, mesFilter, legalizacionByKey, coveredProjectIds]);
 
   const sorted = useMemo(() => {
     const copy = [...filtered];
@@ -229,6 +254,9 @@ export function GuiasTable({
   }, [filtered, sortKey, sortDir]);
 
   const visible = sorted.slice(0, visibleCount);
+  const visibleSelectableKeys = visible
+    .map((r) => selectionKeyFor(r))
+    .filter((k): k is string => !!k);
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) {
@@ -247,6 +275,28 @@ export function GuiasTable({
   function commentsKeyFor(r: Row): string | undefined {
     const pid = r.proyectoId ?? projectId;
     return pid ? `${pid}:${r.guia}` : undefined;
+  }
+
+  async function submitBulkJustify(text: string): Promise<boolean> {
+    const byProject = new Map<string, string[]>();
+    for (const key of selected) {
+      const idx = key.indexOf("::");
+      const pid = key.slice(0, idx);
+      const guia = key.slice(idx + 2);
+      (byProject.get(pid) ?? byProject.set(pid, []).get(pid)!).push(guia);
+    }
+    const results = await Promise.all(
+      Array.from(byProject.entries()).map(([pid, guias]) =>
+        fetch(`/api/projects/${pid}/comments/bulk`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ guias, text }),
+        }).then((r) => r.ok)
+      )
+    );
+    loadComments();
+    setSelected(new Set());
+    return results.every(Boolean);
   }
 
   /** undefined = no hay fuente de legalización para el proyecto de esta fila (no aplica). */
@@ -303,7 +353,24 @@ export function GuiasTable({
             ({sorted.length} de {rows.length})
           </span>
         </h3>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          {selected.size > 0 && (
+            <>
+              <span className="text-xs text-[var(--muted)]">{selected.size} seleccionada{selected.size === 1 ? "" : "s"}</span>
+              <button
+                onClick={() => setBulkOpen(true)}
+                className="shrink-0 rounded-md bg-[var(--accent)] px-2.5 py-1 text-xs font-medium text-white hover:brightness-110"
+              >
+                💬 Justificar seleccionadas
+              </button>
+              <button
+                onClick={() => setSelected(new Set())}
+                className="shrink-0 text-xs text-[var(--muted)] underline hover:text-[var(--ink)]"
+              >
+                Limpiar selección
+              </button>
+            </>
+          )}
           <button
             onClick={() => downloadCsv(`${exportFilename}.csv`, buildExportRows())}
             disabled={sorted.length === 0}
@@ -368,24 +435,20 @@ export function GuiasTable({
               </option>
             ))}
           </select>
-          <div className="flex items-center gap-1">
-            <label className="text-xs text-[var(--muted)]">Desde</label>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+          {mesesDisponibles.length > 0 && (
+            <select
+              value={mesFilter}
+              onChange={(e) => setMesFilter(e.target.value)}
               className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
-            />
-          </div>
-          <div className="flex items-center gap-1">
-            <label className="text-xs text-[var(--muted)]">Hasta</label>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none"
-            />
-          </div>
+            >
+              <option value="">Todos los meses</option>
+              {mesesDisponibles.map((m) => (
+                <option key={m} value={m}>
+                  {formatMonthLabel(m)}
+                </option>
+              ))}
+            </select>
+          )}
           {hasLegalizadoData && (
             <select
               value={legalizadoFilter}
@@ -397,15 +460,12 @@ export function GuiasTable({
               <option value="no">Solo sin legalizar</option>
             </select>
           )}
-          {(fromDate || toDate) && (
+          {mesFilter && (
             <button
-              onClick={() => {
-                setFromDate("");
-                setToDate("");
-              }}
+              onClick={() => setMesFilter("")}
               className="text-xs text-[var(--muted)] underline hover:text-[var(--ink)]"
             >
-              Limpiar rango
+              Limpiar mes
             </button>
           )}
         </div>
@@ -423,6 +483,21 @@ export function GuiasTable({
             <table className="data-table">
               <thead className="sticky top-0 z-10">
                 <tr>
+                  <th>
+                    <input
+                      type="checkbox"
+                      title="Seleccionar todas las visibles"
+                      checked={visibleSelectableKeys.length > 0 && visibleSelectableKeys.every((k) => selected.has(k))}
+                      onChange={(e) => {
+                        setSelected((prev) => {
+                          const next = new Set(prev);
+                          if (e.target.checked) visibleSelectableKeys.forEach((k) => next.add(k));
+                          else visibleSelectableKeys.forEach((k) => next.delete(k));
+                          return next;
+                        });
+                      }}
+                    />
+                  </th>
                   <th className="sortable-th" onClick={() => toggleSort("guia")}>
                     Guía{sortIndicator("guia")}
                   </th>
@@ -476,9 +551,19 @@ export function GuiasTable({
                   const rowKey = `${r.guia}-${idx}`;
                   const historial = r.estadosHistorial ?? [];
                   const isExpanded = expandedRows.has(rowKey);
+                  const selKey = selectionKeyFor(r);
                   return (
                     <Fragment key={rowKey}>
                     <tr className={rowTint}>
+                      <td>
+                        {selKey && (
+                          <input
+                            type="checkbox"
+                            checked={selected.has(selKey)}
+                            onChange={() => toggleSelected(selKey)}
+                          />
+                        )}
+                      </td>
                       <td className="font-mono text-xs">{r.guia}</td>
                       <td>{canonicalEstado(r.estado)}</td>
                       <td>
@@ -571,6 +656,89 @@ export function GuiasTable({
           }}
         />
       )}
+      {bulkOpen && (
+        <BulkJustifyModal
+          count={selected.size}
+          onClose={() => setBulkOpen(false)}
+          onSubmit={async (text) => {
+            const ok = await submitBulkJustify(text);
+            if (ok) setBulkOpen(false);
+            return ok;
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function BulkJustifyModal({
+  count,
+  onClose,
+  onSubmit,
+}: {
+  count: number;
+  onClose: () => void;
+  onSubmit: (text: string) => Promise<boolean>;
+}) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setSending(true);
+    setError(null);
+    try {
+      const ok = await onSubmit(text);
+      if (!ok) setError("No se pudo justificar alguna de las guías. Intenta de nuevo.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="panel w-full max-w-md">
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+          <h2 className="panel-title">
+            Justificar {count} guía{count === 1 ? "" : "s"}
+          </h2>
+          <button onClick={onClose} className="text-[var(--muted)] hover:text-[var(--ink)]">
+            ✕
+          </button>
+        </div>
+        <p className="px-4 pt-3 text-xs text-[var(--muted)]">
+          Este mismo texto se agrega como comentario a cada una de las {count} guías seleccionadas.
+        </p>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-2 p-4">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            autoFocus
+            rows={3}
+            placeholder="Escribe la justificación que aplica a todas las seleccionadas…"
+            className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1.5 text-sm outline-none focus:border-[var(--accent)]"
+          />
+          {error && <p className="text-xs text-[var(--bad)]">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-sm text-[var(--ink-soft)] hover:bg-[var(--surface-muted)]"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={sending || !text.trim()}
+              className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:brightness-110 disabled:opacity-50"
+            >
+              {sending ? "Enviando…" : `Justificar ${count}`}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

@@ -33,6 +33,21 @@ export function formatDateDDMM(isoDay: string): string {
   return `${d}/${m}`;
 }
 
+const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat("es-CO", {
+  month: "long",
+  year: "numeric",
+  // Fijo a UTC: si no, el navegador corre el "1" del mes al día anterior cuando su zona va
+  // detrás de UTC (ej. Colombia, UTC-5), mostrando el mes equivocado.
+  timeZone: "UTC",
+});
+
+/** "2026-11" -> "noviembre 2026" */
+export function formatMonthLabel(yyyyMM: string): string {
+  const [y, m] = yyyyMM.split("-").map(Number);
+  if (!y || !m) return yyyyMM;
+  return MONTH_LABEL_FORMATTER.format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
 export function formatPercent(value: number): string {
   return `${value.toFixed(1)}%`;
 }

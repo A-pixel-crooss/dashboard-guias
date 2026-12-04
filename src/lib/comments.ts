@@ -64,6 +64,29 @@ export async function addComment(
   return comment;
 }
 
+/** Agrega el mismo texto de justificación a varias guías del proyecto de una sola vez. */
+export async function addCommentBulk(
+  projectId: string,
+  guias: string[],
+  input: { userId: string; userName: string; text: string }
+): Promise<CommentRecord[]> {
+  const all = await listAll(projectId);
+  const now = new Date().toISOString();
+  const text = input.text.trim();
+  const created: CommentRecord[] = guias.map((guia) => ({
+    id: randomUUID(),
+    guia,
+    userId: input.userId,
+    userName: input.userName,
+    text,
+    createdAt: now,
+    resolved: false,
+  }));
+  all.push(...created);
+  await writeJson(PATHS.comments(projectId), all);
+  return created;
+}
+
 /** Todos los comentarios del proyecto sin agrupar, para la bitácora de novedades. */
 export async function listAllComments(projectId: string): Promise<CommentRecord[]> {
   return listAll(projectId);

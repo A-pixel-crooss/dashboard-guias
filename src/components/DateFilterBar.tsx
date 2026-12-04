@@ -1,6 +1,7 @@
 "use client";
 
 import type { DateFilterMode, DateFilterValue } from "@/lib/dateFilter";
+import { formatMonthLabel } from "@/lib/format";
 
 const MODES: { value: DateFilterMode; label: string }[] = [
   { value: "all", label: "Todo" },
@@ -8,21 +9,6 @@ const MODES: { value: DateFilterMode; label: string }[] = [
   { value: "month", label: "Mes" },
   { value: "range", label: "Rango" },
 ];
-
-// timeZone fijo a UTC: si no, el navegador corre el "1" del mes al día anterior cuando su
-// zona va detrás de UTC (ej. Colombia, UTC-5), mostrando "octubre" para una fecha de noviembre.
-const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat("es-CO", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-/** "2026-12" -> "diciembre 2026" */
-function formatMonthLabel(yyyyMM: string): string {
-  const [y, m] = yyyyMM.split("-").map(Number);
-  if (!y || !m) return yyyyMM;
-  return MONTH_LABEL_FORMATTER.format(new Date(Date.UTC(y, m - 1, 1)));
-}
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
