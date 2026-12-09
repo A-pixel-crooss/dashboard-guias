@@ -6,6 +6,10 @@ import { UploadButton } from "./UploadButton";
 import { ReportBody } from "./ReportBody";
 import { UploadHistory } from "./UploadHistory";
 import { formatDateTime, formatNumber } from "@/lib/format";
+import { supabase } from "@/lib/supabase/client";
+import { projectFromRow, guiaFromRow, validadasFromComments, type ProjectRow, type GuiaRow, type CommentRow } from "@/lib/supabase/mappers";
+import { computeReport } from "@/lib/report";
+import { uploadProjectFile } from "@/lib/supabase/upload";
 
 export function ProjectView({
   projectId,
@@ -26,11 +30,17 @@ export function ProjectView({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/projects/${projectId}/report`);
-      if (!res.ok) throw new Error("No se pudo cargar el reporte");
-      const data = await res.json();
-      setProject(data.project);
-      setReport(data.report);
+      const [{ data: projectRow, error: projectErr }, { data: guiaRows, error: guiasErr }, { data: commentRows }] =
+        await Promise.all([
+          supabase.from("projects").select("*").eq("id", projectId).single(),
+          supabase.from("guias").select("*").eq("project_id", projectId),
+          supabase.from("comments").select("project_id, guia, resolved").eq("project_id", projectId),
+        ]);
+      if (projectErr || guiasErr || !projectRow) throw new Error("No se pudo cargar el reporte");
+      const records = ((guiaRows as GuiaRow[]) ?? []).map((r) => ({ ...guiaFromRow(r), proyectoId: projectId }));
+      const validadas = validadasFromComments((commentRows as CommentRow[]) ?? []);
+      setProject(projectFromRow(projectRow as ProjectRow));
+      setReport(computeReport(records, new Date(), validadas));
     } catch {
       setError("No se pudo cargar el reporte de este proyecto.");
     } finally {
@@ -45,22 +55,15 @@ export function ProjectView({
   }, [projectId]);
 
   async function handleUpload(file: File, date: string) {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("date", date);
-    const res = await fetch(`/api/projects/${projectId}/upload`, {
-      method: "POST",
-      body: formData,
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      return { error: data.error ?? "Error al subir el archivo." };
+    const result = await uploadProjectFile(projectId, file, date);
+    if (result.error) {
+      return { error: result.error };
     }
-    setProject(data.project);
-    onProjectUpdated(data.project);
+    const { data: freshProject } = await supabase.from("projects").select("*").eq("id", projectId).single();
+    if (freshProject) onProjectUpdated(projectFromRow(freshProject as ProjectRow));
     await load();
     setHistoryKey((k) => k + 1);
-    return { importedRows: data.importedRows, skippedRows: data.skippedRows };
+    return { importedRows: result.importedRows, skippedRows: result.skippedRows };
   }
 
   if (loading && !report) {
@@ -88,7 +91,17 @@ export function ProjectView({
         </div>
         {canEdit && <UploadButton onUpload={handleUpload} />}
       </div>
-      {canEdit && <UploadHistory projectId={project.id} refreshKey={historyKey} />}
+      {canEdit && (
+        <UploadHistory
+          projectId={project.id}
+          refreshKey={historyKey}
+          onChanged={async () => {
+            const { data: freshProject } = await supabase.from("projects").select("*").eq("id", project.id).single();
+            if (freshProject) onProjectUpdated(projectFromRow(freshProject as ProjectRow));
+            await load();
+          }}
+        />
+      )}
       <ReportBody report={report} filePrefix={project.name.replace(/\s+/g, "_")} projectId={project.id} />
     </div>
   );

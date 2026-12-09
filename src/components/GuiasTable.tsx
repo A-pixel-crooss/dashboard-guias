@@ -7,6 +7,7 @@ import { downloadCsv } from "@/lib/exportCsv";
 import { downloadXlsx } from "@/lib/exportXlsx";
 import { canonicalEstado, canonicalNovedad } from "@/lib/estadoNormalize";
 import { CommentsModal } from "./CommentsModal";
+import { supabase } from "@/lib/supabase/client";
 
 type Row =
   | (GuiaRecord & {
@@ -134,19 +135,19 @@ export function GuiasTable({
   function loadComments() {
     const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
     if (ids.length === 0) return;
-    Promise.all(
-      ids.map((id) =>
-        fetch(`/api/projects/${id}/comments`)
-          .then((r) => (r.ok ? r.json() : { byGuia: {} }))
-          .then((d) => ({ id, byGuia: (d.byGuia ?? {}) as Record<string, CommentItem[]> }))
-      )
-    ).then((results) => {
-      const map: Record<string, CommentItem[]> = {};
-      for (const { id, byGuia } of results) {
-        for (const [guia, list] of Object.entries(byGuia)) map[`${id}:${guia}`] = list;
-      }
-      setCommentsByGuia(map);
-    });
+    supabase
+      .from("comments")
+      .select("project_id, guia, text, user_name, created_at")
+      .in("project_id", ids)
+      .order("created_at")
+      .then(({ data }) => {
+        const map: Record<string, CommentItem[]> = {};
+        for (const c of data ?? []) {
+          const key = `${c.project_id}:${c.guia}`;
+          (map[key] ??= []).push({ text: c.text, userName: c.user_name ?? "", createdAt: c.created_at });
+        }
+        setCommentsByGuia(map);
+      });
   }
 
   useEffect(() => {
@@ -166,18 +167,26 @@ export function GuiasTable({
       .filter((x): x is { projectId: string; guia: string } => !!x);
     if (items.length === 0) return;
     let cancelled = false;
+    const ids = Array.from(new Set(items.map((i) => i.projectId)));
+    const guiaList = Array.from(new Set(items.map((i) => i.guia)));
     // Una sola consulta por carga de tabla, con solo las guías que de verdad están en pantalla
-    // (no el padrón histórico completo), para no saturar la hoja de Google con muchas tablas a la vez.
-    fetch("/api/legalizacion/match", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items }),
-    })
-      .then((r) => (r.ok ? r.json() : { tags: {}, coveredProjectIds: [] }))
-      .then((d) => {
+    // (no el padrón histórico completo), para no pedir de más.
+    supabase
+      .from("guias_legalizacion")
+      .select("project_id, guia, legalizado, fecha_legalizacion")
+      .in("project_id", ids)
+      .in("guia", guiaList)
+      .then(({ data }) => {
         if (cancelled) return;
-        setLegalizacionByKey((d.tags ?? {}) as Record<string, string | null>);
-        setCoveredProjectIds(new Set((d.coveredProjectIds ?? []) as string[]));
+        const tags: Record<string, string | null> = {};
+        const covered = new Set<string>();
+        for (const r of data ?? []) {
+          if (r.legalizado === null || r.legalizado === undefined) continue;
+          covered.add(r.project_id);
+          if (r.legalizado) tags[`${r.project_id}:${r.guia}`] = r.fecha_legalizacion ?? null;
+        }
+        setLegalizacionByKey(tags);
+        setCoveredProjectIds(covered);
       });
     return () => {
       cancelled = true;
@@ -332,18 +341,25 @@ export function GuiasTable({
       const guia = key.slice(idx + 2);
       (byProject.get(pid) ?? byProject.set(pid, []).get(pid)!).push(guia);
     }
-    const results = await Promise.all(
-      Array.from(byProject.entries()).map(([pid, guias]) =>
-        fetch(`/api/projects/${pid}/comments/bulk`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ guias, text }),
-        }).then((r) => r.ok)
-      )
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const now = new Date().toISOString();
+    const trimmed = text.trim();
+    const rowsToInsert = Array.from(byProject.entries()).flatMap(([pid, guias]) =>
+      guias.map((guia) => ({
+        project_id: pid,
+        guia,
+        user_id: user?.id ?? null,
+        user_name: user?.email ?? "",
+        text: trimmed,
+        created_at: now,
+      }))
     );
+    const { error } = await supabase.from("comments").insert(rowsToInsert);
     loadComments();
     setSelected(new Set());
-    return results.every(Boolean);
+    return !error;
   }
 
   /** undefined = no hay fuente de legalización para el proyecto de esta fila (no aplica). */
@@ -759,9 +775,20 @@ export function GuiasTable({
           onCountChange={() => {
             // Refresca el mapa completo para mantener también el texto de los comentarios.
             const key = `${commentTarget.projectId}:${commentTarget.guia}`;
-            fetch(`/api/projects/${commentTarget.projectId}/comments?guia=${encodeURIComponent(commentTarget.guia)}`)
-              .then((r) => (r.ok ? r.json() : { comments: [] }))
-              .then((d) => setCommentsByGuia((prev) => ({ ...prev, [key]: d.comments ?? [] })));
+            supabase
+              .from("comments")
+              .select("text, user_name, created_at")
+              .eq("project_id", commentTarget.projectId)
+              .eq("guia", commentTarget.guia)
+              .order("created_at")
+              .then(({ data }) => {
+                const items = (data ?? []).map((c) => ({
+                  text: c.text,
+                  userName: c.user_name ?? "",
+                  createdAt: c.created_at,
+                }));
+                setCommentsByGuia((prev) => ({ ...prev, [key]: items }));
+              });
           }}
         />
       )}

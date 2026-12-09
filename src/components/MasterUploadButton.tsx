@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { uploadPresigned } from "@vercel/blob/client";
+import { uploadMasterFile } from "@/lib/supabase/masterUpload";
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -11,28 +11,25 @@ export function MasterUploadButton({ onDone }: { onDone: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [date, setDate] = useState(today());
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
   async function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setBusy(true);
-    setProgress(0);
     setMessage(null);
     try {
-      const pathname = `uploads/master/${Date.now()}-${file.name}`;
-      await uploadPresigned(pathname, file, {
-        access: "private",
-        handleUploadUrl: "/api/upload-master",
-        clientPayload: date,
-        onUploadProgress: ({ percentage }) => setProgress(percentage),
-      });
-      setMessage({
-        type: "ok",
-        text: `Archivo subido para el ${date}. Procesando las hojas en segundo plano, los proyectos se actualizarán en unos minutos.`,
-      });
-      onDone();
+      const result = await uploadMasterFile(file, date);
+      if (result.error) {
+        setMessage({ type: "error", text: result.error });
+      } else {
+        const n = result.perProject?.length ?? 0;
+        setMessage({
+          type: "ok",
+          text: n > 0 ? `Cargado para el ${date}: ${n} proyecto${n === 1 ? "" : "s"} actualizados.` : `Archivo procesado, pero ningún proyecto conocido coincidió.`,
+        });
+        onDone();
+      }
     } catch {
       setMessage({ type: "error", text: "No se pudo subir el archivo. Intenta de nuevo." });
     } finally {
@@ -54,7 +51,7 @@ export function MasterUploadButton({ onDone }: { onDone: () => void }) {
       <label
         className={`block cursor-pointer rounded-md bg-[var(--good)] px-3 py-1.5 text-center text-sm font-medium text-white hover:brightness-110 ${busy ? "opacity-60 pointer-events-none" : ""}`}
       >
-        {busy ? `Subiendo… ${progress.toFixed(0)}%` : "Subir Excel maestro (.xlsx)"}
+        {busy ? "Procesando…" : "Subir Excel maestro (.xlsx)"}
         <input
           ref={inputRef}
           type="file"

@@ -5,6 +5,16 @@ import type { AgingGuia, GuiaRecord } from "@/lib/types";
 import type { CommentRecord } from "@/lib/comments";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { DrilldownModal } from "./DrilldownModal";
+import { supabase } from "@/lib/supabase/client";
+import {
+  projectFromRow,
+  guiaFromRow,
+  validadasFromComments,
+  type ProjectRow,
+  type GuiaRow,
+  type CommentRow,
+} from "@/lib/supabase/mappers";
+import { computeReport, justificadaKeyFor } from "@/lib/report";
 
 type TaggedGuia = (GuiaRecord & { proyecto: string; proyectoId: string }) | (AgingGuia & { proyecto: string; proyectoId: string });
 
@@ -41,17 +51,76 @@ export function AlertsView() {
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  function load() {
+  async function load() {
     setLoading(true);
     setError(null);
-    fetch("/api/alerts")
-      .then((res) => {
-        if (!res.ok) throw new Error();
-        return res.json();
-      })
-      .then((d) => setData(d))
-      .catch(() => setError("No se pudo cargar el panel de alertas."))
-      .finally(() => setLoading(false));
+    try {
+      const [{ data: projectRows, error: pErr }, { data: guiaRows, error: gErr }, { data: commentRows }] =
+        await Promise.all([
+          supabase.from("projects").select("*"),
+          supabase.from("guias").select("*"),
+          supabase.from("comments").select("*"),
+        ]);
+      if (pErr || gErr) throw new Error();
+      const projects = ((projectRows as ProjectRow[]) ?? []).map(projectFromRow);
+      const comments = (commentRows as CommentRow[]) ?? [];
+      const validadas = validadasFromComments(comments);
+
+      const byProject = new Map<string, (GuiaRecord & { proyectoId: string })[]>();
+      for (const r of (guiaRows as GuiaRow[]) ?? []) {
+        const list = byProject.get(r.project_id) ?? [];
+        list.push({ ...guiaFromRow(r), proyectoId: r.project_id });
+        byProject.set(r.project_id, list);
+      }
+
+      const porProyecto: ProjectAlertSummary[] = [];
+      const abiertasMas2Dias: TaggedGuia[] = [];
+      const sinJustificar: TaggedGuia[] = [];
+
+      for (const p of projects) {
+        const records = byProject.get(p.id) ?? [];
+        const report = computeReport(records, new Date(), validadas);
+        const sinJust = records
+          .filter((r) => !r.completado && !validadas.has(justificadaKeyFor({ guia: r.guia, proyectoId: p.id })))
+          .map((r) => ({ ...r, proyecto: p.name, proyectoId: p.id }));
+        porProyecto.push({
+          id: p.id,
+          name: p.name,
+          totalAbiertasMas2Dias: report.totalAbiertasMas2Dias,
+          totalSinJustificar: sinJust.length,
+        });
+        abiertasMas2Dias.push(...report.abiertasMas2Dias.map((r) => ({ ...r, proyecto: p.name, proyectoId: p.id })));
+        sinJustificar.push(...sinJust);
+      }
+
+      const commentsOut: AlertComment[] = comments
+        .map((c) => {
+          const proj = projects.find((p) => p.id === c.project_id);
+          if (!proj) return null;
+          const out: AlertComment = {
+            id: c.id,
+            guia: c.guia,
+            userId: c.user_id ?? "",
+            userName: c.user_name ?? "",
+            text: c.text,
+            createdAt: c.created_at,
+            resolved: c.resolved ?? false,
+            resolvedAt: c.resolved_at ?? undefined,
+            resolvedBy: c.resolved_by ?? undefined,
+            proyecto: proj.name,
+            proyectoId: proj.id,
+          };
+          return out;
+        })
+        .filter((x): x is AlertComment => x !== null)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+      setData({ porProyecto, abiertasMas2Dias, sinJustificar, comments: commentsOut });
+    } catch {
+      setError("No se pudo cargar el panel de alertas.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -83,12 +152,18 @@ export function AlertsView() {
     setBusyId(c.id);
     const nextResolved = !(c.resolved ?? false);
     try {
-      const res = await fetch(`/api/projects/${c.proyectoId}/comments/${c.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resolved: nextResolved }),
-      });
-      if (!res.ok) return;
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const { error } = await supabase
+        .from("comments")
+        .update({
+          resolved: nextResolved,
+          resolved_at: nextResolved ? new Date().toISOString() : null,
+          resolved_by: nextResolved ? user?.id ?? null : null,
+        })
+        .eq("id", c.id);
+      if (error) return;
       setData((prev) =>
         prev
           ? {

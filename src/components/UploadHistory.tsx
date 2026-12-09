@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { formatDateTime, formatNumber } from "@/lib/format";
+import { supabase } from "@/lib/supabase/client";
+import { recomputeAndSaveProjectGuias } from "@/lib/supabase/snapshots";
 
 interface SnapshotMeta {
   date: string;
@@ -10,15 +12,33 @@ interface SnapshotMeta {
   rowCount: number;
 }
 
-export function UploadHistory({ projectId, refreshKey }: { projectId: string; refreshKey: number }) {
+export function UploadHistory({
+  projectId,
+  refreshKey,
+  onChanged,
+}: {
+  projectId: string;
+  refreshKey: number;
+  onChanged?: () => void;
+}) {
   const [snapshots, setSnapshots] = useState<SnapshotMeta[]>([]);
   const [open, setOpen] = useState(false);
   const [busyDate, setBusyDate] = useState<string | null>(null);
 
-  function load() {
-    fetch(`/api/projects/${projectId}/snapshots`)
-      .then((r) => (r.ok ? r.json() : { snapshots: [] }))
-      .then((d) => setSnapshots(d.snapshots ?? []));
+  async function load() {
+    const { data } = await supabase
+      .from("snapshots_meta")
+      .select("snapshot_date, file_name, row_count, created_at")
+      .eq("project_id", projectId)
+      .order("snapshot_date", { ascending: false });
+    setSnapshots(
+      (data ?? []).map((s) => ({
+        date: s.snapshot_date,
+        uploadedAt: s.created_at,
+        fileName: s.file_name ?? "",
+        rowCount: s.row_count ?? 0,
+      }))
+    );
   }
 
   useEffect(() => {
@@ -32,10 +52,16 @@ export function UploadHistory({ projectId, refreshKey }: { projectId: string; re
     }
     setBusyDate(date);
     try {
-      const res = await fetch(`/api/projects/${projectId}/snapshots?date=${encodeURIComponent(date)}`, {
-        method: "DELETE",
-      });
-      if (res.ok) load();
+      const { error } = await supabase
+        .from("snapshots")
+        .delete()
+        .eq("project_id", projectId)
+        .eq("snapshot_date", date);
+      if (!error) {
+        await recomputeAndSaveProjectGuias(projectId);
+        await load();
+        onChanged?.();
+      }
     } finally {
       setBusyDate(null);
     }

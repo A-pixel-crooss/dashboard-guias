@@ -3,6 +3,17 @@
 import { Fragment, useEffect, useState } from "react";
 import { formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { effectivenessClass } from "@/lib/tone";
+import { supabase } from "@/lib/supabase/client";
+import {
+  projectFromRow,
+  guiaFromRow,
+  validadasFromComments,
+  type ProjectRow,
+  type GuiaRow,
+  type CommentRow,
+} from "@/lib/supabase/mappers";
+import { computeEncargados } from "@/lib/encargados";
+import type { PublicUser } from "@/lib/users";
 
 interface EncargadoMesStat {
   mes: string;
@@ -54,16 +65,74 @@ export function EncargadosView() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial al montar
     setLoading(true);
-    Promise.all([fetch("/api/encargados"), fetch("/api/alerts")])
-      .then(async ([encRes, alertsRes]) => {
-        if (!encRes.ok) throw new Error();
-        const encData = await encRes.json();
-        setEncargados(encData.encargados ?? []);
-        if (alertsRes.ok) {
-          const alertsData = await alertsRes.json();
-          setComentarios(alertsData.comments ?? []);
-        }
-      })
+    async function load() {
+      const [
+        { data: profileRows, error: profErr },
+        { data: upaRows },
+        { data: ucaRows },
+        { data: projectRows, error: projErr },
+        { data: guiaRows, error: guiasErr },
+        { data: commentRows },
+      ] = await Promise.all([
+        supabase.from("profiles").select("id, name, email, role, active, created_at"),
+        supabase.from("user_project_assignments").select("user_id, project_id"),
+        supabase.from("user_city_assignments").select("user_id, city"),
+        supabase.from("projects").select("*"),
+        supabase.from("guias").select("*"),
+        supabase.from("comments").select("*"),
+      ]);
+      if (profErr || projErr || guiasErr) throw new Error();
+
+      const projectIdsByUser = new Map<string, string[]>();
+      for (const r of upaRows ?? []) {
+        const list = projectIdsByUser.get(r.user_id) ?? [];
+        list.push(r.project_id);
+        projectIdsByUser.set(r.user_id, list);
+      }
+      const citiesByUser = new Map<string, string[]>();
+      for (const r of ucaRows ?? []) {
+        const list = citiesByUser.get(r.user_id) ?? [];
+        list.push(r.city);
+        citiesByUser.set(r.user_id, list);
+      }
+      const users: PublicUser[] = (profileRows ?? []).map((p) => ({
+        id: p.id,
+        name: p.name ?? p.email ?? "",
+        email: p.email ?? "",
+        role: (p.role as "admin" | "viewer") ?? "viewer",
+        active: p.active ?? true,
+        createdAt: p.created_at,
+        assignedProjectIds: projectIdsByUser.get(p.id) ?? [],
+        assignedCities: citiesByUser.get(p.id) ?? [],
+      }));
+
+      const projects = ((projectRows as ProjectRow[]) ?? []).map(projectFromRow);
+      const projectsWithRecords = projects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        records: ((guiaRows as GuiaRow[]) ?? []).filter((r) => r.project_id === p.id).map(guiaFromRow),
+      }));
+      const comments = (commentRows as CommentRow[]) ?? [];
+      const validadas = validadasFromComments(comments);
+
+      setEncargados(computeEncargados(users, projectsWithRecords, validadas));
+      setComentarios(
+        comments.map((c) => {
+          const proj = projects.find((p) => p.id === c.project_id);
+          return {
+            id: c.id,
+            guia: c.guia,
+            userId: c.user_id ?? "",
+            text: c.text,
+            createdAt: c.created_at,
+            resolved: c.resolved ?? false,
+            proyecto: proj?.name ?? "",
+          };
+        })
+      );
+    }
+
+    load()
       .catch(() => setError("No se pudo cargar el seguimiento por encargado."))
       .finally(() => setLoading(false));
   }, []);

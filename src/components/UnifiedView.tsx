@@ -5,9 +5,12 @@ import type { CityStat, ProjectSummary, UnifiedReport } from "@/lib/types";
 import { ReportBody } from "./ReportBody";
 import { ReportStats } from "./ReportStats";
 import { DateFilterBar } from "./DateFilterBar";
-import { ALL_DATE_FILTER, dateFilterToSearchParams, type DateFilterValue } from "@/lib/dateFilter";
+import { ALL_DATE_FILTER, filterRecordsByDate, type DateFilterValue } from "@/lib/dateFilter";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { effectivenessClass } from "@/lib/tone";
+import { supabase } from "@/lib/supabase/client";
+import { projectFromRow, guiaFromRow, validadasFromComments, type ProjectRow, type GuiaRow, type CommentRow } from "@/lib/supabase/mappers";
+import { computeAvailableMonths, computeUnifiedReport } from "@/lib/report";
 
 type SortKey = keyof Pick<
   ProjectSummary,
@@ -63,19 +66,45 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
     let active = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- recarga todo el reporte al cambiar filtro/refreshKey
     (dateFilter.mode === "all" ? setLoading : setFilterLoading)(true);
-    const params = dateFilterToSearchParams(dateFilter);
-    const qs = params.toString();
-    fetch(qs ? `/api/report/unified?${qs}` : "/api/report/unified")
-      .then((res) => {
-        if (!res.ok) throw new Error();
-        return res.json();
-      })
-      .then((data) => {
-        if (!active) return;
-        setReport(data.report);
-        // Siempre viene calculado sobre el histórico completo, sin importar el filtro activo.
-        setAvailableMonths((data.mesesDisponibles ?? []) as string[]);
-      })
+
+    async function load() {
+      const [{ data: projectRows, error: projectsErr }, { data: guiaRows, error: guiasErr }, { data: commentRows }] =
+        await Promise.all([
+          supabase.from("projects").select("*"),
+          supabase.from("guias").select("*"),
+          supabase.from("comments").select("project_id, guia, resolved"),
+        ]);
+      if (!active) return;
+      if (projectsErr || guiasErr) {
+        setError("No se pudo cargar el reporte unificado.");
+        return;
+      }
+      const projects = ((projectRows as ProjectRow[]) ?? []).map(projectFromRow);
+      const allGuias = ((guiaRows as GuiaRow[]) ?? []).map((r) => ({ ...guiaFromRow(r), __projectId: r.project_id }));
+      const validadas = validadasFromComments((commentRows as CommentRow[]) ?? []);
+
+      // Histórico completo (sin filtro de fecha), para no ofrecer en el selector un mes vacío.
+      setAvailableMonths(computeAvailableMonths(allGuias));
+
+      const filtered = filterRecordsByDate(allGuias, dateFilter);
+      const byProject = new Map<string, { id: string; name: string; records: typeof allGuias }>();
+      for (const p of projects) byProject.set(p.id, { id: p.id, name: p.name, records: [] });
+      for (const r of filtered) {
+        const entry = byProject.get(r.__projectId);
+        if (entry) entry.records.push(r);
+      }
+      const projectsRecords = Array.from(byProject.values()).map(({ id, name, records }) => ({
+        id,
+        name,
+        records: records.map(({ __projectId, ...rest }) => {
+          void __projectId;
+          return rest;
+        }),
+      }));
+      setReport(computeUnifiedReport(projectsRecords, new Date(), validadas));
+    }
+
+    load()
       .catch(() => {
         if (active) setError("No se pudo cargar el reporte unificado.");
       })

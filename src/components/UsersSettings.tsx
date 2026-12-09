@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import type { PublicUser } from "@/lib/users";
 import type { ProjectMeta } from "@/lib/types";
+import { supabase } from "@/lib/supabase/client";
+import { projectFromRow, type ProjectRow } from "@/lib/supabase/mappers";
 
 function CheckboxList({
   options,
@@ -96,8 +98,10 @@ function EditUserModal({ user, projectOptions, cityOptions, onClose, onSave }: E
               <input
                 type="email"
                 value={email}
+                disabled
+                title="El correo de acceso no se puede cambiar desde aquí — pide que lo haga quien administra Supabase."
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-muted)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+                className="w-full cursor-not-allowed rounded-md border border-[var(--border-strong)] bg-[var(--surface-muted)] px-3 py-2 text-sm opacity-60 outline-none"
               />
             </div>
           </div>
@@ -160,31 +164,52 @@ export function UsersSettings() {
   const [role, setRole] = useState<"admin" | "viewer">("viewer");
   const [newProjectIds, setNewProjectIds] = useState<string[]>([]);
   const [newCities, setNewCities] = useState<string[]>([]);
-  const [creating, setCreating] = useState(false);
 
   const [editingUser, setEditingUser] = useState<PublicUser | null>(null);
 
   async function load() {
     setLoading(true);
     setError(null);
-    const [usersRes, projectsRes, unifiedRes] = await Promise.all([
-      fetch("/api/users"),
-      fetch("/api/projects"),
-      fetch("/api/report/unified"),
-    ]);
-    if (usersRes.ok) {
-      const data = await usersRes.json();
-      setUsers(data.users);
-    } else {
+    try {
+      const [
+        { data: profileRows, error: profErr },
+        { data: upaRows },
+        { data: ucaRows },
+        { data: projectRows },
+        { data: guiaRows },
+      ] = await Promise.all([
+        supabase.from("profiles").select("id, name, email, role, active, created_at"),
+        supabase.from("user_project_assignments").select("user_id, project_id"),
+        supabase.from("user_city_assignments").select("user_id, city"),
+        supabase.from("projects").select("*"),
+        supabase.from("guias").select("ciudad"),
+      ]);
+      if (profErr) throw profErr;
+
+      const projectIdsByUser = new Map<string, string[]>();
+      for (const r of upaRows ?? []) {
+        (projectIdsByUser.get(r.user_id) ?? projectIdsByUser.set(r.user_id, []).get(r.user_id)!).push(r.project_id);
+      }
+      const citiesByUser = new Map<string, string[]>();
+      for (const r of ucaRows ?? []) {
+        (citiesByUser.get(r.user_id) ?? citiesByUser.set(r.user_id, []).get(r.user_id)!).push(r.city);
+      }
+      setUsers(
+        (profileRows ?? []).map((p) => ({
+          id: p.id,
+          name: p.name ?? p.email ?? "",
+          email: p.email ?? "",
+          role: (p.role as "admin" | "viewer") ?? "viewer",
+          active: p.active ?? true,
+          createdAt: p.created_at,
+          assignedProjectIds: projectIdsByUser.get(p.id) ?? [],
+          assignedCities: citiesByUser.get(p.id) ?? [],
+        }))
+      );
+      setProjects(((projectRows as ProjectRow[]) ?? []).map(projectFromRow));
+      setCities(Array.from(new Set((guiaRows ?? []).map((r) => r.ciudad?.trim()).filter((c): c is string => !!c))).sort());
+    } catch {
       setError("No se pudo cargar la lista de usuarios.");
-    }
-    if (projectsRes.ok) {
-      const data = await projectsRes.json();
-      setProjects(data.projects ?? []);
-    }
-    if (unifiedRes.ok) {
-      const data = await unifiedRes.json();
-      setCities((data.report?.porCiudad ?? []).map((c: { ciudad: string }) => c.ciudad));
     }
     setLoading(false);
   }
@@ -199,67 +224,66 @@ export function UsersSettings() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    setCreating(true);
-    setFormError(null);
-    try {
-      const res = await fetch("/api/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          name,
-          password,
-          role,
-          assignedProjectIds: newProjectIds,
-          assignedCities: newCities,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFormError(data.error ?? "No se pudo crear el usuario");
-        return;
-      }
-      setEmail("");
-      setName("");
-      setPassword("");
-      setRole("viewer");
-      setNewProjectIds([]);
-      setNewCities([]);
-      await load();
-    } finally {
-      setCreating(false);
+    setFormError(
+      "Crear cuentas nuevas todavía no se puede hacer desde aquí (requiere permisos de administrador " +
+        "que el navegador no puede tener). Pídele a quien administra Supabase que la cree."
+    );
+  }
+
+  async function saveAssignments(userId: string, projectIds: string[], cities: string[]) {
+    await supabase.from("user_project_assignments").delete().eq("user_id", userId);
+    await supabase.from("user_city_assignments").delete().eq("user_id", userId);
+    if (projectIds.length > 0) {
+      await supabase
+        .from("user_project_assignments")
+        .insert(projectIds.map((project_id) => ({ user_id: userId, project_id })));
+    }
+    if (cities.length > 0) {
+      await supabase.from("user_city_assignments").insert(cities.map((city) => ({ user_id: userId, city })));
     }
   }
 
   async function patchUser(id: string, body: Record<string, unknown>) {
-    const res = await fetch(`/api/users/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      alert(data.error ?? "No se pudo actualizar el usuario");
-      return false;
+    const profilePatch: Record<string, unknown> = {};
+    if (typeof body.name === "string") profilePatch.name = body.name;
+    if (typeof body.role === "string") profilePatch.role = body.role;
+    if (typeof body.active === "boolean") profilePatch.active = body.active;
+
+    if (Object.keys(profilePatch).length > 0) {
+      const { error } = await supabase.from("profiles").update(profilePatch).eq("id", id);
+      if (error) {
+        alert("No se pudo actualizar el usuario");
+        return false;
+      }
+    }
+    if (Array.isArray(body.assignedProjectIds) || Array.isArray(body.assignedCities)) {
+      await saveAssignments(
+        id,
+        (body.assignedProjectIds as string[] | undefined) ?? [],
+        (body.assignedCities as string[] | undefined) ?? []
+      );
     }
     await load();
     return true;
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("¿Eliminar este usuario definitivamente? Esta acción no se puede deshacer.")) return;
-    const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      alert(data.error ?? "No se pudo eliminar el usuario");
+    if (
+      !confirm(
+        "Esto quita el perfil y las asignaciones de este usuario (deja de ver datos), pero la cuenta de acceso " +
+          "en sí hay que borrarla aparte en Supabase — avísame y lo hago. ¿Continuar con el perfil?"
+      )
+    )
       return;
-    }
+    await supabase.from("user_project_assignments").delete().eq("user_id", id);
+    await supabase.from("user_city_assignments").delete().eq("user_id", id);
+    await supabase.from("profiles").delete().eq("id", id);
     await load();
   }
 
   async function handleToggleActive(u: PublicUser) {
     const nextActive = !(u.active ?? true);
-    if (nextActive === false && !confirm(`¿Inactivar a ${u.email}? No podrá iniciar sesión hasta que lo reactives.`)) {
+    if (nextActive === false && !confirm(`¿Inactivar a ${u.email}?`)) {
       return;
     }
     await patchUser(u.id, { active: nextActive });
@@ -269,15 +293,11 @@ export function UsersSettings() {
     await patchUser(id, { role: newRole });
   }
 
-  async function handleResetPassword(id: string, email: string) {
-    const newPassword = prompt(`Nueva contraseña para ${email} (mínimo 8 caracteres):`);
-    if (!newPassword) return;
-    if (newPassword.length < 8) {
-      alert("La contraseña debe tener al menos 8 caracteres.");
-      return;
-    }
-    const ok = await patchUser(id, { password: newPassword });
-    if (ok) alert("Contraseña actualizada.");
+  function handleResetPassword(_id: string, userEmail: string) {
+    alert(
+      `Restablecer contraseña de ${userEmail} tampoco se puede hacer desde el navegador (requiere permisos ` +
+        `de administrador) — pídeselo a quien administra Supabase.`
+    );
   }
 
   function labelsFor(ids: string[] | undefined, options: { id: string; label: string }[]): string {
@@ -357,10 +377,9 @@ export function UsersSettings() {
           {formError && <p className="col-span-full text-xs text-[var(--bad)]">{formError}</p>}
           <button
             type="submit"
-            disabled={creating}
             className="col-span-full rounded-md bg-[var(--accent)] py-2 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60 sm:col-span-1"
           >
-            {creating ? "Creando…" : "Crear usuario"}
+            Crear usuario
           </button>
         </form>
       </div>

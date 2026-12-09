@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatDateTime } from "@/lib/format";
+import { supabase } from "@/lib/supabase/client";
 
 interface CommentItem {
   id: string;
@@ -28,12 +29,20 @@ export function CommentsModal({
 
   async function load() {
     setLoading(true);
-    const res = await fetch(`/api/projects/${projectId}/comments?guia=${encodeURIComponent(guia)}`);
-    if (res.ok) {
-      const data = await res.json();
-      setComments(data.comments);
-      onCountChange?.(data.comments.length);
-    }
+    const { data } = await supabase
+      .from("comments")
+      .select("id, user_name, text, created_at")
+      .eq("project_id", projectId)
+      .eq("guia", guia)
+      .order("created_at");
+    const items: CommentItem[] = (data ?? []).map((c) => ({
+      id: c.id,
+      userName: c.user_name ?? "",
+      text: c.text,
+      createdAt: c.created_at,
+    }));
+    setComments(items);
+    onCountChange?.(items.length);
     setLoading(false);
   }
 
@@ -48,12 +57,17 @@ export function CommentsModal({
     if (!text.trim()) return;
     setSending(true);
     try {
-      const res = await fetch(`/api/projects/${projectId}/comments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ guia, text }),
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const { error } = await supabase.from("comments").insert({
+        project_id: projectId,
+        guia,
+        user_id: user?.id ?? null,
+        user_name: user?.email ?? "",
+        text: text.trim(),
       });
-      if (res.ok) {
+      if (!error) {
         setText("");
         await load();
       }

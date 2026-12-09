@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { formatDateTime, formatNumber } from "@/lib/format";
+import { supabase } from "@/lib/supabase/client";
+import { recomputeAndSaveProjectGuias } from "@/lib/supabase/snapshots";
 
 interface SnapshotMeta {
   date: string;
@@ -27,17 +29,33 @@ export function AllUploadsView() {
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
-  function load() {
+  async function load() {
     setLoading(true);
     setError(null);
-    fetch("/api/snapshots")
-      .then((res) => {
-        if (!res.ok) throw new Error();
-        return res.json();
-      })
-      .then((d) => setPorProyecto(d.porProyecto ?? []))
-      .catch(() => setError("No se pudo cargar el historial de cargas."))
-      .finally(() => setLoading(false));
+    try {
+      const [{ data: projectRows, error: pErr }, { data: snapRows, error: sErr }] = await Promise.all([
+        supabase.from("projects").select("id, name"),
+        supabase.from("snapshots_meta").select("project_id, snapshot_date, file_name, row_count, created_at"),
+      ]);
+      if (pErr || sErr) throw new Error();
+      const byProject = new Map<string, ProjectSnapshots>();
+      for (const p of projectRows ?? []) byProject.set(p.id, { id: p.id, name: p.name, snapshots: [] });
+      for (const s of snapRows ?? []) {
+        const entry = byProject.get(s.project_id);
+        if (!entry) continue;
+        entry.snapshots.push({
+          date: s.snapshot_date,
+          uploadedAt: s.created_at,
+          fileName: s.file_name ?? "",
+          rowCount: s.row_count ?? 0,
+        });
+      }
+      setPorProyecto(Array.from(byProject.values()));
+    } catch {
+      setError("No se pudo cargar el historial de cargas.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -52,10 +70,15 @@ export function AllUploadsView() {
     }
     setBusyKey(key);
     try {
-      const res = await fetch(`/api/projects/${proyectoId}/snapshots?date=${encodeURIComponent(date)}`, {
-        method: "DELETE",
-      });
-      if (res.ok) load();
+      const { error } = await supabase
+        .from("snapshots")
+        .delete()
+        .eq("project_id", proyectoId)
+        .eq("snapshot_date", date);
+      if (!error) {
+        await recomputeAndSaveProjectGuias(proyectoId);
+        load();
+      }
     } finally {
       setBusyKey(null);
     }

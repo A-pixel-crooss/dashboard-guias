@@ -246,3 +246,118 @@ export async function ingestSingleProjectWorkbook(
 
   return { records: [], sheetName: null, totalRows: 0 };
 }
+
+/**
+ * Misma lógica que `ingestWorkbook` (separar el archivo maestro en los proyectos reales según
+ * los perfiles), pero leyendo el archivo completo en memoria (`workbook.xlsx.load`) en vez del
+ * streaming reader de Node — corre en el navegador.
+ */
+export async function ingestWorkbookBrowser(file: File): Promise<IngestSummary> {
+  const profilesBySheet = new Map<string, ProjectProfile[]>();
+  for (const p of PROJECT_PROFILES) {
+    const key = normalizeLower(p.sourceSheet);
+    const list = profilesBySheet.get(key) ?? [];
+    list.push(p);
+    profilesBySheet.set(key, list);
+  }
+
+  const resultsByKey = new Map<string, GuiaRecord[]>();
+  for (const p of PROJECT_PROFILES) resultsByKey.set(p.key, []);
+
+  const sheetsSeen: string[] = [];
+  const sheetsIgnored: string[] = [];
+
+  const buffer = await file.arrayBuffer();
+  const workbook = new ExcelJS.Workbook();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await workbook.xlsx.load(buffer as any);
+
+  for (const worksheet of workbook.worksheets) {
+    const sheetName = worksheet.name;
+    sheetsSeen.push(sheetName);
+
+    let headerIndex: Record<string, number> | null = null;
+    let profiles: ProjectProfile[] | undefined;
+
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) {
+        headerIndex = {};
+        row.eachCell({ includeEmpty: false }, (cell: CellLike, colNumber: number) => {
+          const text = cellText(cell.value).trim();
+          if (text) headerIndex![text] = colNumber;
+        });
+        profiles =
+          profilesBySheet.get(normalizeLower(sheetName)) ??
+          (headerIndex["Guia"] && headerIndex["estado final"]
+            ? profilesBySheet.get(normalizeLower(UNIFIED_SHEET))
+            : undefined);
+        if (!profiles) sheetsIgnored.push(sheetName);
+        return;
+      }
+      if (!headerIndex || !profiles) return;
+
+      for (const profile of profiles) {
+        if (profile.subProjectFilter) {
+          const colIdx = headerIndex[profile.subProjectFilter.column];
+          if (!colIdx) continue;
+          const rawValue = cellText((row as unknown as RowLike).getCell(colIdx).value);
+          const normalized = normalizeUpper(rawValue);
+          const matches = profile.subProjectFilter.values.some((v) => normalizeUpper(v) === normalized);
+          if (!matches) continue;
+        }
+
+        const record = buildRecord(row as unknown as RowLike, headerIndex, profile.columns, profile.completedValues);
+        if (record) resultsByKey.get(profile.key)!.push(record);
+      }
+    });
+  }
+
+  const results: IngestResult[] = PROJECT_PROFILES.map((p) => ({
+    key: p.key,
+    displayName: p.displayName,
+    records: resultsByKey.get(p.key)!,
+  }));
+
+  return { results, sheetsSeen, sheetsIgnored };
+}
+
+/**
+ * Misma lógica que `ingestSingleProjectWorkbook`, pero leyendo el archivo completo en memoria
+ * (`workbook.xlsx.load`) en vez del streaming reader de Node — corre en el navegador, ya que
+ * el flujo de subida ahora vive del lado del cliente (sin backend propio).
+ */
+export async function ingestSingleProjectWorkbookBrowser(
+  file: File,
+  columns: ColumnMap,
+  completedValues: string[]
+): Promise<SingleProjectIngestResult> {
+  const buffer = await file.arrayBuffer();
+  const workbook = new ExcelJS.Workbook();
+  // exceljs acepta ArrayBuffer en el navegador; el tipo de @types/node para Buffer no calza
+  // exacto con el runtime del cliente, así que se pasa sin ajustar el tipo.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await workbook.xlsx.load(buffer as any);
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet) return { records: [], sheetName: null, totalRows: 0 };
+
+  let headerIndex: Record<string, number> | null = null;
+  const records: GuiaRecord[] = [];
+  let totalRows = 0;
+
+  worksheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) {
+      headerIndex = {};
+      row.eachCell({ includeEmpty: false }, (cell: CellLike, colNumber: number) => {
+        const text = cellText(cell.value).trim();
+        if (text) headerIndex![text] = colNumber;
+      });
+      return;
+    }
+    if (!headerIndex) return;
+    totalRows++;
+    const record = buildRecord(row as unknown as RowLike, headerIndex, columns, completedValues);
+    if (record) records.push(record);
+  });
+
+  return { records, sheetName: worksheet.name, totalRows };
+}

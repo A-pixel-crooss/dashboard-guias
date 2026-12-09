@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { GuiaRecord } from "@/lib/types";
 import { formatNumber } from "@/lib/format";
 import { DrilldownModal } from "./DrilldownModal";
+import { supabase } from "@/lib/supabase/client";
+import type { CommentRow } from "@/lib/supabase/mappers";
 
 const MESES = [
   "Enero",
@@ -37,13 +39,14 @@ export function MonthlySummary({
   const [openMonth, setOpenMonth] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/projects/${projectId}/comments`)
-      .then((r) => (r.ok ? r.json() : { byGuia: {} }))
-      .then((d) => {
-        const byGuia = (d.byGuia ?? {}) as Record<string, { resolved?: boolean }[]>;
+    supabase
+      .from("comments")
+      .select("guia, resolved")
+      .eq("project_id", projectId)
+      .then(({ data }) => {
         const map: Record<string, boolean> = {};
-        for (const [guia, list] of Object.entries(byGuia)) {
-          map[guia] = list.some((c) => c.resolved);
+        for (const c of (data as Pick<CommentRow, "guia" | "resolved">[]) ?? []) {
+          if (c.resolved) map[c.guia] = true;
         }
         setValidadaByGuia(map);
       });
