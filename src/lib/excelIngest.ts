@@ -48,6 +48,9 @@ function cellDateIso(value: unknown): string | null {
   const dmy = text.match(DMY_TEXT_RE);
   if (dmy) {
     const [, d, m, y, h, min, s] = dmy;
+    // Guarda contra typos de digitación (ej. "04/11/22026" por "04/11/2026") — un año fuera de
+    // rango rompería el insert completo del proyecto en vez de solo esta fila.
+    if (Number(y) < 1990 || Number(y) > 2100) return null;
     const date = new Date(
       Date.UTC(Number(y), Number(m) - 1, Number(d), h ? Number(h) : 0, min ? Number(min) : 0, s ? Number(s) : 0)
     );
@@ -56,7 +59,9 @@ function cellDateIso(value: unknown): string | null {
 
   const iso = text.includes("T") ? text : text.replace(" ", "T");
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? null : d.toISOString();
+  if (isNaN(d.getTime())) return null;
+  if (d.getUTCFullYear() < 1990 || d.getUTCFullYear() > 2100) return null;
+  return d.toISOString();
 }
 
 interface RowLike {

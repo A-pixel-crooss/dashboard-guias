@@ -42,7 +42,12 @@ function toRow(r: GuiaRecord): SnapshotGuiaRow {
 export async function uploadMasterFile(
   file: File,
   date: string
-): Promise<{ error?: string; perProject?: { name: string; rowCount: number }[]; sheetsIgnored?: string[] }> {
+): Promise<{
+  error?: string;
+  perProject?: { name: string; rowCount: number }[];
+  failed?: { name: string; reason: string }[];
+  sheetsIgnored?: string[];
+}> {
   if (!file.name.toLowerCase().endsWith(".xlsx")) {
     return { error: "El archivo debe ser .xlsx" };
   }
@@ -69,28 +74,33 @@ export async function uploadMasterFile(
 
   const snapshotDate = normalizeDate(date);
   const perProject: { name: string; rowCount: number }[] = [];
+  const failed: { name: string; reason: string }[] = [];
 
   for (const r of summary.results) {
     const project = projectByKey.get(r.key);
     if (!project) continue;
 
-    const rows = r.records.map(toRow);
-    const { error: snapErr } = await supabase
-      .from("snapshots")
-      .upsert(
-        { project_id: project.id, snapshot_date: snapshotDate, file_name: file.name, row_count: rows.length, rows },
-        { onConflict: "project_id,snapshot_date" }
-      );
-    if (snapErr) continue;
+    try {
+      const rows = r.records.map(toRow);
+      const { error: snapErr } = await supabase
+        .from("snapshots")
+        .upsert(
+          { project_id: project.id, snapshot_date: snapshotDate, file_name: file.name, row_count: rows.length, rows },
+          { onConflict: "project_id,snapshot_date" }
+        );
+      if (snapErr) throw new Error(snapErr.message);
 
-    const finalCount = await recomputeAndSaveProjectGuias(project.id);
-    await supabase
-      .from("projects")
-      .update({ last_upload_at: new Date().toISOString(), last_file_name: file.name, row_count: finalCount })
-      .eq("id", project.id);
+      const finalCount = await recomputeAndSaveProjectGuias(project.id);
+      await supabase
+        .from("projects")
+        .update({ last_upload_at: new Date().toISOString(), last_file_name: file.name, row_count: finalCount })
+        .eq("id", project.id);
 
-    perProject.push({ name: project.name, rowCount: r.records.length });
+      perProject.push({ name: project.name, rowCount: r.records.length });
+    } catch (e) {
+      failed.push({ name: project.name, reason: e instanceof Error ? e.message : "Error desconocido" });
+    }
   }
 
-  return { perProject, sheetsIgnored: summary.sheetsIgnored };
+  return { perProject, failed, sheetsIgnored: summary.sheetsIgnored };
 }

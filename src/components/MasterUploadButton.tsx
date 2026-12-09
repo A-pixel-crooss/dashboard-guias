@@ -24,10 +24,14 @@ export function MasterUploadButton({ onDone }: { onDone: () => void }) {
         setMessage({ type: "error", text: result.error });
       } else {
         const n = result.perProject?.length ?? 0;
-        setMessage({
-          type: "ok",
-          text: n > 0 ? `Cargado para el ${date}: ${n} proyecto${n === 1 ? "" : "s"} actualizados.` : `Archivo procesado, pero ningún proyecto conocido coincidió.`,
-        });
+        const failedNames = (result.failed ?? []).map((f) => f.name);
+        const base =
+          n > 0
+            ? `Cargado para el ${date}: ${n} proyecto${n === 1 ? "" : "s"} actualizados.`
+            : `Archivo procesado, pero ningún proyecto conocido coincidió.`;
+        const failedText =
+          failedNames.length > 0 ? ` FALLARON (sin guardar): ${failedNames.join(", ")} — vuelve a subir el archivo.` : "";
+        setMessage({ type: failedNames.length > 0 ? "error" : "ok", text: base + failedText });
         onDone();
       }
     } catch {

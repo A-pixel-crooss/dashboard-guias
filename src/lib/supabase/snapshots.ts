@@ -31,10 +31,14 @@ export async function recomputeAndSaveProjectGuias(projectId: string): Promise<n
   const { error: delErr } = await supabase.from("guias").delete().eq("project_id", projectId);
   if (delErr) throw delErr;
 
-  if (merged.length > 0) {
-    const { error: insErr } = await supabase
-      .from("guias")
-      .insert(merged.map((r) => ({ ...r, project_id: projectId })));
+  // Insertar en bloques: un solo .insert() con varios miles de filas puede fallar (timeout o
+  // límite del request) sin que el error se note si no se revisa con cuidado — pasó de verdad
+  // con Colsubsidio (17364 filas) en la primera carga maestra real.
+  const CHUNK_SIZE = 2000;
+  const rows = merged.map((r) => ({ ...r, project_id: projectId }));
+  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + CHUNK_SIZE);
+    const { error: insErr } = await supabase.from("guias").insert(chunk);
     if (insErr) throw insErr;
   }
 
