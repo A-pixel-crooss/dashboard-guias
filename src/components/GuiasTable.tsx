@@ -8,6 +8,7 @@ import { downloadXlsx } from "@/lib/exportXlsx";
 import { canonicalEstado, canonicalNovedad } from "@/lib/estadoNormalize";
 import { CommentsModal } from "./CommentsModal";
 import { supabase } from "@/lib/supabase/client";
+import { selectAllPages } from "@/lib/supabase/paginate";
 
 type Row =
   | (GuiaRecord & {
@@ -135,11 +136,15 @@ export function GuiasTable({
   function loadComments() {
     const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
     if (ids.length === 0) return;
-    supabase
-      .from("comments")
-      .select("project_id, guia, text, user_name, created_at")
-      .in("project_id", ids)
-      .order("created_at")
+    selectAllPages<{ project_id: string; guia: string; text: string; user_name: string | null; created_at: string }>(
+      (from, to) =>
+        supabase
+          .from("comments")
+          .select("project_id, guia, text, user_name, created_at")
+          .in("project_id", ids)
+          .order("created_at")
+          .range(from, to)
+    )
       .then(({ data }) => {
         const map: Record<string, CommentItem[]> = {};
         for (const c of data ?? []) {

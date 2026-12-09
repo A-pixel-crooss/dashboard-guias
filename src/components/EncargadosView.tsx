@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from "react";
 import { formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { effectivenessClass } from "@/lib/tone";
 import { supabase } from "@/lib/supabase/client";
+import { selectAllPages } from "@/lib/supabase/paginate";
 import {
   projectFromRow,
   guiaFromRow,
@@ -78,8 +79,8 @@ export function EncargadosView() {
         supabase.from("user_project_assignments").select("user_id, project_id"),
         supabase.from("user_city_assignments").select("user_id, city"),
         supabase.from("projects").select("*"),
-        supabase.from("guias").select("*"),
-        supabase.from("comments").select("*"),
+        selectAllPages<GuiaRow>((from, to) => supabase.from("guias").select("*").range(from, to)),
+        selectAllPages<CommentRow>((from, to) => supabase.from("comments").select("*").range(from, to)),
       ]);
       if (profErr || projErr || guiasErr) throw new Error();
 
@@ -110,9 +111,9 @@ export function EncargadosView() {
       const projectsWithRecords = projects.map((p) => ({
         id: p.id,
         name: p.name,
-        records: ((guiaRows as GuiaRow[]) ?? []).filter((r) => r.project_id === p.id).map(guiaFromRow),
+        records: guiaRows.filter((r) => r.project_id === p.id).map(guiaFromRow),
       }));
-      const comments = (commentRows as CommentRow[]) ?? [];
+      const comments = commentRows;
       const validadas = validadasFromComments(comments);
 
       setEncargados(computeEncargados(users, projectsWithRecords, validadas));

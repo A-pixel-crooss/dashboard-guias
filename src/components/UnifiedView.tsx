@@ -9,6 +9,7 @@ import { ALL_DATE_FILTER, filterRecordsByDate, type DateFilterValue } from "@/li
 import { formatNumber, formatPercent } from "@/lib/format";
 import { effectivenessClass } from "@/lib/tone";
 import { supabase } from "@/lib/supabase/client";
+import { selectAllPages } from "@/lib/supabase/paginate";
 import { projectFromRow, guiaFromRow, validadasFromComments, type ProjectRow, type GuiaRow, type CommentRow } from "@/lib/supabase/mappers";
 import { computeAvailableMonths, computeUnifiedReport } from "@/lib/report";
 
@@ -71,8 +72,10 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
       const [{ data: projectRows, error: projectsErr }, { data: guiaRows, error: guiasErr }, { data: commentRows }] =
         await Promise.all([
           supabase.from("projects").select("*"),
-          supabase.from("guias").select("*"),
-          supabase.from("comments").select("project_id, guia, resolved"),
+          selectAllPages<GuiaRow>((from, to) => supabase.from("guias").select("*").range(from, to)),
+          selectAllPages<Pick<CommentRow, "project_id" | "guia" | "resolved">>((from, to) =>
+            supabase.from("comments").select("project_id, guia, resolved").range(from, to)
+          ),
         ]);
       if (!active) return;
       if (projectsErr || guiasErr) {
@@ -80,8 +83,8 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
         return;
       }
       const projects = ((projectRows as ProjectRow[]) ?? []).map(projectFromRow);
-      const allGuias = ((guiaRows as GuiaRow[]) ?? []).map((r) => ({ ...guiaFromRow(r), __projectId: r.project_id }));
-      const validadas = validadasFromComments((commentRows as CommentRow[]) ?? []);
+      const allGuias = guiaRows.map((r) => ({ ...guiaFromRow(r), __projectId: r.project_id }));
+      const validadas = validadasFromComments(commentRows);
 
       // Histórico completo (sin filtro de fecha), para no ofrecer en el selector un mes vacío.
       setAvailableMonths(computeAvailableMonths(allGuias));

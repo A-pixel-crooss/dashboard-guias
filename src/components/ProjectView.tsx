@@ -7,6 +7,7 @@ import { ReportBody } from "./ReportBody";
 import { UploadHistory } from "./UploadHistory";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { supabase } from "@/lib/supabase/client";
+import { selectAllPages } from "@/lib/supabase/paginate";
 import { projectFromRow, guiaFromRow, validadasFromComments, type ProjectRow, type GuiaRow, type CommentRow } from "@/lib/supabase/mappers";
 import { computeReport } from "@/lib/report";
 import { uploadProjectFile } from "@/lib/supabase/upload";
@@ -33,12 +34,16 @@ export function ProjectView({
       const [{ data: projectRow, error: projectErr }, { data: guiaRows, error: guiasErr }, { data: commentRows }] =
         await Promise.all([
           supabase.from("projects").select("*").eq("id", projectId).single(),
-          supabase.from("guias").select("*").eq("project_id", projectId),
-          supabase.from("comments").select("project_id, guia, resolved").eq("project_id", projectId),
+          selectAllPages<GuiaRow>((from, to) =>
+            supabase.from("guias").select("*").eq("project_id", projectId).range(from, to)
+          ),
+          selectAllPages<Pick<CommentRow, "project_id" | "guia" | "resolved">>((from, to) =>
+            supabase.from("comments").select("project_id, guia, resolved").eq("project_id", projectId).range(from, to)
+          ),
         ]);
       if (projectErr || guiasErr || !projectRow) throw new Error("No se pudo cargar el reporte");
-      const records = ((guiaRows as GuiaRow[]) ?? []).map((r) => ({ ...guiaFromRow(r), proyectoId: projectId }));
-      const validadas = validadasFromComments((commentRows as CommentRow[]) ?? []);
+      const records = guiaRows.map((r) => ({ ...guiaFromRow(r), proyectoId: projectId }));
+      const validadas = validadasFromComments(commentRows);
       setProject(projectFromRow(projectRow as ProjectRow));
       setReport(computeReport(records, new Date(), validadas));
     } catch {

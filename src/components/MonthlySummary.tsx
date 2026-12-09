@@ -5,6 +5,7 @@ import type { GuiaRecord } from "@/lib/types";
 import { formatNumber } from "@/lib/format";
 import { DrilldownModal } from "./DrilldownModal";
 import { supabase } from "@/lib/supabase/client";
+import { selectAllPages } from "@/lib/supabase/paginate";
 import type { CommentRow } from "@/lib/supabase/mappers";
 
 const MESES = [
@@ -39,13 +40,12 @@ export function MonthlySummary({
   const [openMonth, setOpenMonth] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase
-      .from("comments")
-      .select("guia, resolved")
-      .eq("project_id", projectId)
+    selectAllPages<Pick<CommentRow, "guia" | "resolved">>((from, to) =>
+      supabase.from("comments").select("guia, resolved").eq("project_id", projectId).range(from, to)
+    )
       .then(({ data }) => {
         const map: Record<string, boolean> = {};
-        for (const c of (data as Pick<CommentRow, "guia" | "resolved">[]) ?? []) {
+        for (const c of data) {
           if (c.resolved) map[c.guia] = true;
         }
         setValidadaByGuia(map);

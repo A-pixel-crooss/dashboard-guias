@@ -6,6 +6,7 @@ import type { CommentRecord } from "@/lib/comments";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { DrilldownModal } from "./DrilldownModal";
 import { supabase } from "@/lib/supabase/client";
+import { selectAllPages } from "@/lib/supabase/paginate";
 import {
   projectFromRow,
   guiaFromRow,
@@ -55,19 +56,18 @@ export function AlertsView() {
     setLoading(true);
     setError(null);
     try {
-      const [{ data: projectRows, error: pErr }, { data: guiaRows, error: gErr }, { data: commentRows }] =
+      const [{ data: projectRows, error: pErr }, { data: guiaRows, error: gErr }, { data: comments }] =
         await Promise.all([
           supabase.from("projects").select("*"),
-          supabase.from("guias").select("*"),
-          supabase.from("comments").select("*"),
+          selectAllPages<GuiaRow>((from, to) => supabase.from("guias").select("*").range(from, to)),
+          selectAllPages<CommentRow>((from, to) => supabase.from("comments").select("*").range(from, to)),
         ]);
       if (pErr || gErr) throw new Error();
       const projects = ((projectRows as ProjectRow[]) ?? []).map(projectFromRow);
-      const comments = (commentRows as CommentRow[]) ?? [];
       const validadas = validadasFromComments(comments);
 
       const byProject = new Map<string, (GuiaRecord & { proyectoId: string })[]>();
-      for (const r of (guiaRows as GuiaRow[]) ?? []) {
+      for (const r of guiaRows) {
         const list = byProject.get(r.project_id) ?? [];
         list.push({ ...guiaFromRow(r), proyectoId: r.project_id });
         byProject.set(r.project_id, list);

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { PublicUser } from "@/lib/users";
 import type { ProjectMeta } from "@/lib/types";
 import { supabase } from "@/lib/supabase/client";
+import { selectAllPages } from "@/lib/supabase/paginate";
 import { projectFromRow, type ProjectRow } from "@/lib/supabase/mappers";
 
 function CheckboxList({
@@ -182,7 +183,7 @@ export function UsersSettings() {
         supabase.from("user_project_assignments").select("user_id, project_id"),
         supabase.from("user_city_assignments").select("user_id, city"),
         supabase.from("projects").select("*"),
-        supabase.from("guias").select("ciudad"),
+        selectAllPages<{ ciudad: string | null }>((from, to) => supabase.from("guias").select("ciudad").range(from, to)),
       ]);
       if (profErr) throw profErr;
 
