@@ -59,8 +59,8 @@ export function ProjectView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
-  async function handleUpload(file: File, date: string) {
-    const result = await uploadProjectFile(projectId, file, date);
+  async function handleUpload(file: File) {
+    const result = await uploadProjectFile(projectId, file);
     if (result.error) {
       return { error: result.error };
     }
@@ -96,17 +96,7 @@ export function ProjectView({
         </div>
         {canEdit && <UploadButton onUpload={handleUpload} />}
       </div>
-      {canEdit && (
-        <UploadHistory
-          projectId={project.id}
-          refreshKey={historyKey}
-          onChanged={async () => {
-            const { data: freshProject } = await supabase.from("projects").select("*").eq("id", project.id).single();
-            if (freshProject) onProjectUpdated(projectFromRow(freshProject as ProjectRow));
-            await load();
-          }}
-        />
-      )}
+      {canEdit && <UploadHistory projectId={project.id} refreshKey={historyKey} />}
       <ReportBody report={report} filePrefix={project.name.replace(/\s+/g, "_")} projectId={project.id} />
     </div>
   );

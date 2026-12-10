@@ -1,21 +1,14 @@
 import { supabase } from "./client";
-import { recomputeAndSaveProjectGuias, type SnapshotGuiaRow } from "./snapshots";
+import { withRetry } from "./retry";
 import { ingestSingleProjectWorkbookBrowser } from "@/lib/excelIngest";
 import { UNIFIED_COLUMNS, UNIFIED_COMPLETED_VALUES } from "@/lib/profiles";
 import type { GuiaRecord } from "@/lib/types";
+import type { GuiaRow } from "./mappers";
 
 const MAX_BYTES = 8 * 1024 * 1024;
+const CHUNK_SIZE = 2000;
 
-/** Valida y normaliza una fecha YYYY-MM-DD; si no es válida, devuelve la fecha de hoy. */
-function normalizeDate(value: unknown): string {
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const d = new Date(`${value}T00:00:00`);
-    if (!isNaN(d.getTime())) return value;
-  }
-  return new Date().toISOString().slice(0, 10);
-}
-
-function toRow(r: GuiaRecord): SnapshotGuiaRow {
+function toRow(r: GuiaRecord): Omit<GuiaRow, "project_id"> {
   return {
     guia: r.guia,
     estado: r.estado,
@@ -34,15 +27,46 @@ function toRow(r: GuiaRecord): SnapshotGuiaRow {
   };
 }
 
-/**
- * Sube y procesa un archivo .xlsx de un solo proyecto (mismo formato de columnas que el
- * archivo maestro) directo desde el navegador: lo parsea con exceljs, guarda el snapshot del
- * día, y recalcula el padrón "actual" combinando todos los snapshots por guía.
- */
+/** Sube las filas de guías a un proyecto, ancladas por número de guía (no por fecha de carga):
+ * cada guía se inserta o actualiza en su lugar — volver a subir el mismo archivo no duplica ni
+ * cambia nada, y subir un archivo con cambios solo toca las guías que de verdad cambiaron. El
+ * historial de cargas queda como un registro aparte (`upload_log`), solo para saber cuándo se
+ * subió qué — borrarlo no afecta las guías ya guardadas. */
+export async function upsertGuiasForProject(
+  projectId: string,
+  records: GuiaRecord[],
+  fileName: string
+): Promise<number> {
+  const rows = records.map((r) => ({ ...toRow(r), project_id: projectId }));
+  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + CHUNK_SIZE);
+    const { error } = await withRetry(() =>
+      supabase.from("guias").upsert(chunk, { onConflict: "project_id,guia" })
+    );
+    if (error) throw error;
+  }
+
+  await withRetry(() =>
+    supabase.from("upload_log").insert({ project_id: projectId, file_name: fileName, row_count: records.length })
+  );
+
+  const { count } = await supabase
+    .from("guias")
+    .select("*", { count: "exact", head: true })
+    .eq("project_id", projectId);
+  const total = count ?? records.length;
+
+  await supabase
+    .from("projects")
+    .update({ last_upload_at: new Date().toISOString(), last_file_name: fileName, row_count: total })
+    .eq("id", projectId);
+
+  return total;
+}
+
 export async function uploadProjectFile(
   projectId: string,
-  file: File,
-  date: string
+  file: File
 ): Promise<{ error?: string; importedRows?: number; skippedRows?: number }> {
   if (!file.name.toLowerCase().endsWith(".xlsx")) {
     return { error: "El archivo debe ser .xlsx" };
@@ -64,28 +88,11 @@ export async function uploadProjectFile(
     return { error: "No se encontraron filas válidas (revisa los encabezados 'Guia' y 'estado final')." };
   }
 
-  const snapshotDate = normalizeDate(date);
-  const rows = records.map(toRow);
-
-  const { error: snapErr } = await supabase
-    .from("snapshots")
-    .upsert(
-      { project_id: projectId, snapshot_date: snapshotDate, file_name: file.name, row_count: rows.length, rows },
-      { onConflict: "project_id,snapshot_date" }
-    );
-  if (snapErr) return { error: "No se pudo guardar el snapshot de esta carga." };
-
-  let finalCount: number;
   try {
-    finalCount = await recomputeAndSaveProjectGuias(projectId);
+    await upsertGuiasForProject(projectId, records, file.name);
   } catch {
-    return { error: "El snapshot se guardó, pero no se pudo recalcular el padrón actual." };
+    return { error: "No se pudieron guardar las guías de esta carga." };
   }
-
-  await supabase
-    .from("projects")
-    .update({ last_upload_at: new Date().toISOString(), last_file_name: file.name, row_count: finalCount })
-    .eq("id", projectId);
 
   return { importedRows: records.length, skippedRows: totalRows - records.length };
 }
