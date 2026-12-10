@@ -137,10 +137,10 @@ export function GuiasTable({
     const ids = Array.from(new Set(rows.map((r) => r.proyectoId ?? projectId).filter(Boolean))) as string[];
     if (ids.length === 0) return;
     selectAllPages<{ project_id: string; guia: string; text: string; user_name: string | null; created_at: string }>(
-      (from, to) =>
+      (from, to, needCount) =>
         supabase
           .from("comments")
-          .select("project_id, guia, text, user_name, created_at", { count: "exact" })
+          .select("project_id, guia, text, user_name, created_at", needCount ? { count: "exact" } : undefined)
           .in("project_id", ids)
           .order("created_at")
           .range(from, to)

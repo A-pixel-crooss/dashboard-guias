@@ -5,14 +5,8 @@ import { formatDateTime, formatNumber, formatPercent } from "@/lib/format";
 import { effectivenessClass } from "@/lib/tone";
 import { supabase } from "@/lib/supabase/client";
 import { selectAllPages } from "@/lib/supabase/paginate";
-import {
-  projectFromRow,
-  guiaFromRow,
-  validadasFromComments,
-  type ProjectRow,
-  type GuiaRow,
-  type CommentRow,
-} from "@/lib/supabase/mappers";
+import { fetchAllGuiaRecords } from "@/lib/supabase/aggregated";
+import { projectFromRow, validadasFromComments, type ProjectRow, type CommentRow } from "@/lib/supabase/mappers";
 import { computeEncargados } from "@/lib/encargados";
 import type { PublicUser } from "@/lib/users";
 
@@ -72,21 +66,19 @@ export function EncargadosView() {
         { data: upaRows },
         { data: ucaRows },
         { data: projectRows, error: projErr },
-        { data: guiaRows, error: guiasErr },
+        guiaRows,
         { data: commentRows },
       ] = await Promise.all([
         supabase.from("profiles").select("id, name, email, role, active, created_at"),
         supabase.from("user_project_assignments").select("user_id, project_id"),
         supabase.from("user_city_assignments").select("user_id, city"),
         supabase.from("projects").select("*"),
-        selectAllPages<GuiaRow>((from, to) =>
-          supabase.from("guias").select("*", { count: "exact" }).range(from, to)
-        ),
-        selectAllPages<CommentRow>((from, to) =>
-          supabase.from("comments").select("*", { count: "exact" }).range(from, to)
+        fetchAllGuiaRecords(),
+        selectAllPages<CommentRow>((from, to, needCount) =>
+          supabase.from("comments").select("*", needCount ? { count: "exact" } : undefined).range(from, to)
         ),
       ]);
-      if (profErr || projErr || guiasErr) throw new Error();
+      if (profErr || projErr) throw new Error();
 
       const projectIdsByUser = new Map<string, string[]>();
       for (const r of upaRows ?? []) {
@@ -115,7 +107,7 @@ export function EncargadosView() {
       const projectsWithRecords = projects.map((p) => ({
         id: p.id,
         name: p.name,
-        records: guiaRows.filter((r) => r.project_id === p.id).map(guiaFromRow),
+        records: guiaRows.filter((r) => r.proyectoId === p.id),
       }));
       const comments = commentRows;
       const validadas = validadasFromComments(comments);

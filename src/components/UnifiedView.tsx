@@ -10,7 +10,8 @@ import { formatNumber, formatPercent } from "@/lib/format";
 import { effectivenessClass } from "@/lib/tone";
 import { supabase } from "@/lib/supabase/client";
 import { selectAllPages } from "@/lib/supabase/paginate";
-import { projectFromRow, guiaFromRow, validadasFromComments, type ProjectRow, type GuiaRow, type CommentRow } from "@/lib/supabase/mappers";
+import { fetchAllGuiaRecords } from "@/lib/supabase/aggregated";
+import { projectFromRow, validadasFromComments, type ProjectRow, type CommentRow } from "@/lib/supabase/mappers";
 import { computeAvailableMonths, computeUnifiedReport } from "@/lib/report";
 
 type SortKey = keyof Pick<
@@ -69,23 +70,22 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
     (dateFilter.mode === "all" ? setLoading : setFilterLoading)(true);
 
     async function load() {
-      const [{ data: projectRows, error: projectsErr }, { data: guiaRows, error: guiasErr }, { data: commentRows }] =
-        await Promise.all([
-          supabase.from("projects").select("*"),
-          selectAllPages<GuiaRow>((from, to) =>
-            supabase.from("guias").select("*", { count: "exact" }).range(from, to)
-          ),
-          selectAllPages<Pick<CommentRow, "project_id" | "guia" | "resolved">>((from, to) =>
-            supabase.from("comments").select("project_id, guia, resolved", { count: "exact" }).range(from, to)
-          ),
-        ]);
+      const [{ data: projectRows, error: projectsErr }, allGuias, { data: commentRows }] = await Promise.all([
+        supabase.from("projects").select("*"),
+        fetchAllGuiaRecords(),
+        selectAllPages<Pick<CommentRow, "project_id" | "guia" | "resolved">>((from, to, needCount) =>
+          supabase
+            .from("comments")
+            .select("project_id, guia, resolved", needCount ? { count: "exact" } : undefined)
+            .range(from, to)
+        ),
+      ]);
       if (!active) return;
-      if (projectsErr || guiasErr) {
+      if (projectsErr) {
         setError("No se pudo cargar el reporte unificado.");
         return;
       }
       const projects = ((projectRows as ProjectRow[]) ?? []).map(projectFromRow);
-      const allGuias = guiaRows.map((r) => ({ ...guiaFromRow(r), __projectId: r.project_id }));
       const validadas = validadasFromComments(commentRows);
 
       // Histórico completo (sin filtro de fecha), para no ofrecer en el selector un mes vacío.
@@ -95,14 +95,14 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
       const byProject = new Map<string, { id: string; name: string; records: typeof allGuias }>();
       for (const p of projects) byProject.set(p.id, { id: p.id, name: p.name, records: [] });
       for (const r of filtered) {
-        const entry = byProject.get(r.__projectId);
+        const entry = byProject.get(r.proyectoId);
         if (entry) entry.records.push(r);
       }
       const projectsRecords = Array.from(byProject.values()).map(({ id, name, records }) => ({
         id,
         name,
-        records: records.map(({ __projectId, ...rest }) => {
-          void __projectId;
+        records: records.map(({ proyectoId, ...rest }) => {
+          void proyectoId;
           return rest;
         }),
       }));

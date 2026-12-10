@@ -8,7 +8,8 @@ import { UploadHistory } from "./UploadHistory";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { supabase } from "@/lib/supabase/client";
 import { selectAllPages } from "@/lib/supabase/paginate";
-import { projectFromRow, guiaFromRow, validadasFromComments, type ProjectRow, type GuiaRow, type CommentRow } from "@/lib/supabase/mappers";
+import { fetchAllGuiaRecords } from "@/lib/supabase/aggregated";
+import { projectFromRow, validadasFromComments, type ProjectRow, type CommentRow } from "@/lib/supabase/mappers";
 import { computeReport } from "@/lib/report";
 import { uploadProjectFile } from "@/lib/supabase/upload";
 
@@ -31,22 +32,18 @@ export function ProjectView({
     setLoading(true);
     setError(null);
     try {
-      const [{ data: projectRow, error: projectErr }, { data: guiaRows, error: guiasErr }, { data: commentRows }] =
-        await Promise.all([
-          supabase.from("projects").select("*").eq("id", projectId).single(),
-          selectAllPages<GuiaRow>((from, to) =>
-            supabase.from("guias").select("*", { count: "exact" }).eq("project_id", projectId).range(from, to)
-          ),
-          selectAllPages<Pick<CommentRow, "project_id" | "guia" | "resolved">>((from, to) =>
-            supabase
-              .from("comments")
-              .select("project_id, guia, resolved", { count: "exact" })
-              .eq("project_id", projectId)
-              .range(from, to)
-          ),
-        ]);
-      if (projectErr || guiasErr || !projectRow) throw new Error("No se pudo cargar el reporte");
-      const records = guiaRows.map((r) => ({ ...guiaFromRow(r), proyectoId: projectId }));
+      const [{ data: projectRow, error: projectErr }, records, { data: commentRows }] = await Promise.all([
+        supabase.from("projects").select("*").eq("id", projectId).single(),
+        fetchAllGuiaRecords(projectId),
+        selectAllPages<Pick<CommentRow, "project_id" | "guia" | "resolved">>((from, to, needCount) =>
+          supabase
+            .from("comments")
+            .select("project_id, guia, resolved", needCount ? { count: "exact" } : undefined)
+            .eq("project_id", projectId)
+            .range(from, to)
+        ),
+      ]);
+      if (projectErr || !projectRow) throw new Error("No se pudo cargar el reporte");
       const validadas = validadasFromComments(commentRows);
       setProject(projectFromRow(projectRow as ProjectRow));
       setReport(computeReport(records, new Date(), validadas));

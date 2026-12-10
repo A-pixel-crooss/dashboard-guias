@@ -9,6 +9,9 @@ import { DailyChart } from "./charts/DailyChart";
 import { GuiasTable } from "./GuiasTable";
 import { DrilldownModal } from "./DrilldownModal";
 import { MonthlySummary } from "./MonthlySummary";
+import { supabase } from "@/lib/supabase/client";
+import { guiaFromRow, type GuiaRow } from "@/lib/supabase/mappers";
+import { canonicalEstado } from "@/lib/estadoNormalize";
 
 export function ReportBody({
   report,
@@ -34,12 +37,23 @@ export function ReportBody({
 
   async function handleEstadoClick(estado: string) {
     setEstadoDrill({ estado, rows: [], loading: true });
-    const url = projectId
-      ? `/api/projects/${projectId}/guides?estado=${encodeURIComponent(estado)}`
-      : `/api/report/unified/guides?estado=${encodeURIComponent(estado)}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    setEstadoDrill({ estado, rows: data.records ?? [], loading: false });
+
+    // Los estados abiertos (no completado) ya están en memoria (report.pendientes) — filtrar ahí
+    // es instantáneo y no pide nada a la base. Los cerrados no se guardan fila por fila en el
+    // cliente (ver src/lib/supabase/aggregated.ts), así que para esos sí hace falta una consulta
+    // puntual, acotada (las últimas 500) para no repetir el problema de traer miles de filas.
+    const esAbierto = report.pendientes.some((r) => canonicalEstado(r.estado) === estado);
+    if (esAbierto) {
+      const enPendientes = report.pendientes.filter((r) => canonicalEstado(r.estado) === estado);
+      setEstadoDrill({ estado, rows: enPendientes, loading: false });
+      return;
+    }
+
+    let query = supabase.from("guias").select("*").eq("completado", true).order("fecha", { ascending: false }).limit(500);
+    if (projectId) query = query.eq("project_id", projectId);
+    const { data } = await query;
+    const rows = ((data as GuiaRow[]) ?? []).map(guiaFromRow).filter((r) => canonicalEstado(r.estado) === estado);
+    setEstadoDrill({ estado, rows, loading: false });
   }
 
   return (

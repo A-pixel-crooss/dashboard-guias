@@ -7,14 +7,8 @@ import { formatDateTime, formatNumber } from "@/lib/format";
 import { DrilldownModal } from "./DrilldownModal";
 import { supabase } from "@/lib/supabase/client";
 import { selectAllPages } from "@/lib/supabase/paginate";
-import {
-  projectFromRow,
-  guiaFromRow,
-  validadasFromComments,
-  type ProjectRow,
-  type GuiaRow,
-  type CommentRow,
-} from "@/lib/supabase/mappers";
+import { fetchPendientes } from "@/lib/supabase/aggregated";
+import { projectFromRow, validadasFromComments, type ProjectRow, type CommentRow } from "@/lib/supabase/mappers";
 import { computeReport, justificadaKeyFor } from "@/lib/report";
 
 type TaggedGuia = (GuiaRecord & { proyecto: string; proyectoId: string }) | (AgingGuia & { proyecto: string; proyectoId: string });
@@ -56,25 +50,22 @@ export function AlertsView() {
     setLoading(true);
     setError(null);
     try {
-      const [{ data: projectRows, error: pErr }, { data: guiaRows, error: gErr }, { data: comments }] =
-        await Promise.all([
-          supabase.from("projects").select("*"),
-          selectAllPages<GuiaRow>((from, to) =>
-            supabase.from("guias").select("*", { count: "exact" }).range(from, to)
-          ),
-          selectAllPages<CommentRow>((from, to) =>
-            supabase.from("comments").select("*", { count: "exact" }).range(from, to)
-          ),
-        ]);
-      if (pErr || gErr) throw new Error();
+      const [{ data: projectRows, error: pErr }, guiaRows, { data: comments }] = await Promise.all([
+        supabase.from("projects").select("*"),
+        fetchPendientes(),
+        selectAllPages<CommentRow>((from, to, needCount) =>
+          supabase.from("comments").select("*", needCount ? { count: "exact" } : undefined).range(from, to)
+        ),
+      ]);
+      if (pErr) throw new Error();
       const projects = ((projectRows as ProjectRow[]) ?? []).map(projectFromRow);
       const validadas = validadasFromComments(comments);
 
       const byProject = new Map<string, (GuiaRecord & { proyectoId: string })[]>();
       for (const r of guiaRows) {
-        const list = byProject.get(r.project_id) ?? [];
-        list.push({ ...guiaFromRow(r), proyectoId: r.project_id });
-        byProject.set(r.project_id, list);
+        const list = byProject.get(r.proyectoId) ?? [];
+        list.push(r);
+        byProject.set(r.proyectoId, list);
       }
 
       const porProyecto: ProjectAlertSummary[] = [];
