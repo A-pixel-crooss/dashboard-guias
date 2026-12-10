@@ -64,6 +64,18 @@ export async function upsertGuiasForProject(
   return total;
 }
 
+/** Borra de verdad todas las guías de un proyecto (a diferencia de borrar una entrada del
+ * historial, que solo quita el registro de auditoría). Es la única forma de dejar un proyecto
+ * en cero: subir un archivo nunca borra lo que ya no está en él, solo agrega/actualiza. */
+export async function clearProjectGuias(projectId: string): Promise<void> {
+  const { error } = await supabase.from("guias").delete().eq("project_id", projectId);
+  if (error) throw error;
+  await supabase
+    .from("projects")
+    .update({ row_count: 0, last_upload_at: null, last_file_name: null })
+    .eq("id", projectId);
+}
+
 export async function uploadProjectFile(
   projectId: string,
   file: File
