@@ -35,10 +35,14 @@ export function ProjectView({
         await Promise.all([
           supabase.from("projects").select("*").eq("id", projectId).single(),
           selectAllPages<GuiaRow>((from, to) =>
-            supabase.from("guias").select("*").eq("project_id", projectId).range(from, to)
+            supabase.from("guias").select("*", { count: "exact" }).eq("project_id", projectId).range(from, to)
           ),
           selectAllPages<Pick<CommentRow, "project_id" | "guia" | "resolved">>((from, to) =>
-            supabase.from("comments").select("project_id, guia, resolved").eq("project_id", projectId).range(from, to)
+            supabase
+              .from("comments")
+              .select("project_id, guia, resolved", { count: "exact" })
+              .eq("project_id", projectId)
+              .range(from, to)
           ),
         ]);
       if (projectErr || guiasErr || !projectRow) throw new Error("No se pudo cargar el reporte");

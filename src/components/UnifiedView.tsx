@@ -72,9 +72,11 @@ export function UnifiedView({ refreshKey }: { refreshKey: number }) {
       const [{ data: projectRows, error: projectsErr }, { data: guiaRows, error: guiasErr }, { data: commentRows }] =
         await Promise.all([
           supabase.from("projects").select("*"),
-          selectAllPages<GuiaRow>((from, to) => supabase.from("guias").select("*").range(from, to)),
+          selectAllPages<GuiaRow>((from, to) =>
+            supabase.from("guias").select("*", { count: "exact" }).range(from, to)
+          ),
           selectAllPages<Pick<CommentRow, "project_id" | "guia" | "resolved">>((from, to) =>
-            supabase.from("comments").select("project_id, guia, resolved").range(from, to)
+            supabase.from("comments").select("project_id, guia, resolved", { count: "exact" }).range(from, to)
           ),
         ]);
       if (!active) return;

@@ -41,7 +41,7 @@ export function MonthlySummary({
 
   useEffect(() => {
     selectAllPages<Pick<CommentRow, "guia" | "resolved">>((from, to) =>
-      supabase.from("comments").select("guia, resolved").eq("project_id", projectId).range(from, to)
+      supabase.from("comments").select("guia, resolved", { count: "exact" }).eq("project_id", projectId).range(from, to)
     )
       .then(({ data }) => {
         const map: Record<string, boolean> = {};

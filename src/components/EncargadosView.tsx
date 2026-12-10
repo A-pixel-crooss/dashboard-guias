@@ -79,8 +79,12 @@ export function EncargadosView() {
         supabase.from("user_project_assignments").select("user_id, project_id"),
         supabase.from("user_city_assignments").select("user_id, city"),
         supabase.from("projects").select("*"),
-        selectAllPages<GuiaRow>((from, to) => supabase.from("guias").select("*").range(from, to)),
-        selectAllPages<CommentRow>((from, to) => supabase.from("comments").select("*").range(from, to)),
+        selectAllPages<GuiaRow>((from, to) =>
+          supabase.from("guias").select("*", { count: "exact" }).range(from, to)
+        ),
+        selectAllPages<CommentRow>((from, to) =>
+          supabase.from("comments").select("*", { count: "exact" }).range(from, to)
+        ),
       ]);
       if (profErr || projErr || guiasErr) throw new Error();
 

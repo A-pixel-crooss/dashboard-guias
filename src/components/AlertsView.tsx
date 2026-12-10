@@ -59,8 +59,12 @@ export function AlertsView() {
       const [{ data: projectRows, error: pErr }, { data: guiaRows, error: gErr }, { data: comments }] =
         await Promise.all([
           supabase.from("projects").select("*"),
-          selectAllPages<GuiaRow>((from, to) => supabase.from("guias").select("*").range(from, to)),
-          selectAllPages<CommentRow>((from, to) => supabase.from("comments").select("*").range(from, to)),
+          selectAllPages<GuiaRow>((from, to) =>
+            supabase.from("guias").select("*", { count: "exact" }).range(from, to)
+          ),
+          selectAllPages<CommentRow>((from, to) =>
+            supabase.from("comments").select("*", { count: "exact" }).range(from, to)
+          ),
         ]);
       if (pErr || gErr) throw new Error();
       const projects = ((projectRows as ProjectRow[]) ?? []).map(projectFromRow);

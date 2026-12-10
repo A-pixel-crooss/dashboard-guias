@@ -140,7 +140,7 @@ export function GuiasTable({
       (from, to) =>
         supabase
           .from("comments")
-          .select("project_id, guia, text, user_name, created_at")
+          .select("project_id, guia, text, user_name, created_at", { count: "exact" })
           .in("project_id", ids)
           .order("created_at")
           .range(from, to)

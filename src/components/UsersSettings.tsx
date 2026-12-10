@@ -183,7 +183,9 @@ export function UsersSettings() {
         supabase.from("user_project_assignments").select("user_id, project_id"),
         supabase.from("user_city_assignments").select("user_id, city"),
         supabase.from("projects").select("*"),
-        selectAllPages<{ ciudad: string | null }>((from, to) => supabase.from("guias").select("ciudad").range(from, to)),
+        selectAllPages<{ ciudad: string | null }>((from, to) =>
+          supabase.from("guias").select("ciudad", { count: "exact" }).range(from, to)
+        ),
       ]);
       if (profErr) throw profErr;
 
